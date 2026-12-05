@@ -2,7 +2,7 @@
 // reports for any lead_id with no proof of ownership and no limit.
 import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts'
 import { handleGenerateReport, REPORT_LIMITS } from './generate-report-core.js'
-import { hashReportToken, isWellFormedReportToken, newReportToken } from './report-token.js'
+import { TOKEN_ISSUE_LIMITS, hashReportToken, isWellFormedReportToken, newReportToken } from './report-token.js'
 
 const LEAD_ID = '11111111-2222-4333-8444-555555555555'
 const LEAD = { id: LEAD_ID, name: 'Ana', business_name: 'Ana Bakes', goals: 'save time' }
@@ -157,6 +157,12 @@ Deno.test('malformed lead_id or token is a 400/401 with no database or paid work
   assertEquals((await call(deps, null)).status, 400)
   assertEquals(Object.keys(state.hits).length, 0)
   assertEquals(state.openAiCalls.length, 0)
+})
+
+Deno.test('token issuance per connection is tighter than the report limits', () => {
+  const byBucket = Object.fromEntries(TOKEN_ISSUE_LIMITS.map((l) => [l.windowSec, l.limit]))
+  assert(byBucket[3600] <= REPORT_LIMITS.perIpHour.limit)
+  assert(byBucket[86400] <= REPORT_LIMITS.perIpDay.limit)
 })
 
 Deno.test('issued tokens are well-formed, unique, and hash to 64 hex chars', () => {

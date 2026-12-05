@@ -10,6 +10,14 @@ export const REPORT_TOKEN_TTL_MS = 60 * 60 * 1000 // 1 hour
 // (src/components/Contact.jsx sends these values).
 export const REPORT_SERVICES = ['AI Automation', 'All Three']
 
+// Per-connection caps on issuing tokens in /api/submit-lead — tighter than the
+// report limits in generate-report-core.js. Over the cap the lead is still
+// saved; it just gets no automatic report.
+export const TOKEN_ISSUE_LIMITS = [
+  { bucket: 'report-token:ip:1h', limit: 3, windowSec: 3600 },
+  { bucket: 'report-token:ip:1d', limit: 5, windowSec: 86400 },
+]
+
 export function newReportToken() {
   return randomBytes(32).toString('base64url')
 }
