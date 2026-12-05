@@ -93,12 +93,14 @@ export default function Contact() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name: form.name, email: form.email, service: form.service }),
         }).catch(console.error)
-        // If AI Automation, generate automation report via our serverless function
-        if (form.service === 'AI Automation' || form.service === 'All Three') {
+        // If AI Automation, generate the automation report. The server builds it
+        // from the saved lead; the one-time report_token from /api/submit-lead
+        // proves this browser created the lead.
+        if (insertedLead.report_token && (form.service === 'AI Automation' || form.service === 'All Three')) {
           fetch('/api/generate-report', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ...leadData, lead_id: insertedLead.id }),
+            body: JSON.stringify({ lead_id: insertedLead.id, report_token: insertedLead.report_token }),
           }).catch(console.error)
         }
       }
