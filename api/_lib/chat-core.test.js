@@ -143,6 +143,15 @@ Deno.test('history is capped by turn count and total characters', () => {
   assertEquals(r.sessionId, null)
 })
 
+Deno.test('a model that rejects tools falls back once to a plain reply, firing nothing', async () => {
+  const { state, deps } = world({ model: (args) => (args.params.tools ? null : { content: 'Plain answer', tool_calls: [toolCall({ action: 'book_call' })] }) })
+  const r = await ask(deps, 'book a call')
+  assertEquals(r.status, 200)
+  assertEquals(r.json.reply, 'Plain answer')
+  assertEquals(state.openAiCalls.length, 2)
+  assertEquals(state.fired.length, 0)
+})
+
 Deno.test('too many messages or a non-user last turn is a 4xx', () => {
   assertEquals(sanitizeChatRequest({ messages: new Array(51).fill({ role: 'user', content: 'a' }) }).status, 413)
   assertEquals(sanitizeChatRequest({ messages: [{ role: 'assistant', content: 'a' }] }).status, 400)

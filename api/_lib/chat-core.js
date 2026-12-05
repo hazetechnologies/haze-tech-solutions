@@ -220,13 +220,25 @@ export async function handleChatPost({ body, ip, deps }) {
     params.parallel_tool_calls = false
   }
 
-  const message = await deps.callOpenAi({
+  let message = await deps.callOpenAi({
     apiKey,
     model,
     messages: [{ role: 'system', content: buildSystemPrompt({ settings, businessInfo, faqs, fireable }) }, ...messages],
     params,
     distinctId: sessionId || 'anonymous',
   })
+  // A model that rejects tools (OpenAI answers with an error, which is not
+  // billed) must not take the whole chatbot down: retry once without actions.
+  if (!message && params.tools) {
+    message = await deps.callOpenAi({
+      apiKey,
+      model,
+      messages: [{ role: 'system', content: buildSystemPrompt({ settings, businessInfo, faqs, fireable: [] }) }, ...messages],
+      params: { max_tokens: maxTokens, temperature: 0.7 },
+      distinctId: sessionId || 'anonymous',
+    })
+    if (message) message = { content: message.content } // no actions on the fallback path
+  }
 
   let text = stripTriggerTags(message?.content)
   const action = message ? parseActionCall(message, fireable) : null
