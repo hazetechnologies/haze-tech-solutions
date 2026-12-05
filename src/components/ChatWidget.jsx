@@ -72,8 +72,9 @@ function ChatWidgetInner() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ messages: apiMsgs, sessionId }),
       })
-      const data = await res.json()
-      setMessages(prev => [...prev, { role: 'assistant', text: data.reply || data.error || 'Sorry, something went wrong.' }])
+      const data = await res.json().catch(() => ({}))
+      // 429/503 answers carry a friendly `reply` too (api/_lib/chat-core.js).
+      setMessages(prev => [...prev, { role: 'assistant', text: data.reply || data.message || data.error || 'Sorry, something went wrong.' }])
     } catch {
       setMessages(prev => [...prev, { role: 'assistant', text: "Sorry, I'm having trouble connecting. Please try our contact form!" }])
     } finally {
@@ -155,7 +156,7 @@ function ChatWidgetInner() {
         <input
           value={input} onChange={e => setInput(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') sendMessage() }}
-          placeholder="Type a message..." disabled={loading}
+          placeholder="Type a message..." disabled={loading} maxLength={2000}
           style={{ flex: 1, padding: '10px 14px', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 10, color: '#F1F5F9', fontSize: 13, fontFamily: 'inherit', outline: 'none' }}
         />
         <div onClick={sendMessage} style={{
