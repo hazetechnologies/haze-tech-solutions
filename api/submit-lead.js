@@ -4,6 +4,7 @@
 // whitelisted columns are accepted, and `source` is constrained.
 import { createClient } from '@supabase/supabase-js'
 import { sendLeadConfirmation } from './_lib/lead-confirm.js'
+import { REPORT_SERVICES, REPORT_TOKEN_TTL_MS, hashReportToken, newReportToken } from './_lib/report-token.js'
 
 // Whitelisted string columns + max lengths (trim + cap so a public caller can't
 // stuff huge values into the table).
@@ -62,7 +63,23 @@ export default async function handler(req, res) {
     console.error('submit-lead insert error:', error.message)
     return res.status(500).json({ error: 'insert_failed', message: 'Could not save your submission' })
   }
+  // One-time token that lets THIS browser ask /api/generate-report for this
+  // lead's automation plan (F-0110). Only the hash is stored; issued only for
+  // the contact-form services that get a report. Best-effort: if it can't be
+  // stored, the lead is still saved and simply gets no automatic report.
+  let reportToken
+  if (row.source === 'contact' && REPORT_SERVICES.includes(row.service_interest)) {
+    const token = newReportToken()
+    const { error: tokErr } = await sb.from('lead_report_tokens').insert({
+      lead_id: data.id,
+      token_hash: hashReportToken(token),
+      expires_at: new Date(Date.now() + REPORT_TOKEN_TTL_MS).toISOString(),
+    })
+    if (tokErr) console.error('submit-lead report token error:', tokErr.message)
+    else reportToken = token
+  }
+
   // Branded "thanks, we'll be in touch" email to the prospect. Best-effort.
   try { await sendLeadConfirmation(email, name) } catch (e) { console.error('lead confirmation email failed:', e?.message || e) }
-  return res.status(200).json({ lead: { id: data.id } })
+  return res.status(200).json({ lead: reportToken ? { id: data.id, report_token: reportToken } : { id: data.id } })
 }

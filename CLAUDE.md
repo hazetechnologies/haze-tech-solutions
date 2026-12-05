@@ -94,6 +94,15 @@ operate the site. See `docs/superpowers/specs/2026-10-08-website-delivery-previe
 - Credentials are DB-first via the `admin_settings` table, not env vars, for
   anything an admin can change at runtime.
 - Env vars are documented in `.env.example`.
+- **Public endpoints that spend money or fire automations are rate-limited
+  durably** via `api/_lib/rate-limit.js` → `public.api_rate_limit_hit()`
+  (`supabase/migrations/2026_12_05_paid_endpoint_limits.sql`). Reuse it for any
+  new public paid endpoint, and fail closed when it returns `'error'`. Put the
+  endpoint's rules in an env-free `api/_lib/*-core.js` with injected deps so
+  they can be Deno-tested (see `generate-report-core.js`).
+- `/api/generate-report` needs the one-time `report_token` that
+  `/api/submit-lead` returns for AI-Automation contact leads (or an admin
+  bearer). Never send lead fields to it; it reads the lead from the DB.
 - Supabase schema lives in root `supabase-*.sql` and `supabase/`.
 
 ## What's already built here
