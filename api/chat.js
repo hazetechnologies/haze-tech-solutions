@@ -1,4 +1,7 @@
+import { createClient } from '@supabase/supabase-js'
 import { trackedOpenAi } from './_lib/tracked-openai.js'
+import { clientIp, checkRateLimits } from './_lib/rate-limit.js'
+import { handleChatPost } from './_lib/chat-core.js'
 
 export default async function handler(req, res) {
   // GET — public, display-safe chatbot config for the widget (greeting, avatar,
@@ -36,151 +39,81 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'Service key not configured' })
   }
 
-  const { messages, sessionId } = req.body
-  if (!messages || !Array.isArray(messages)) {
-    return res.status(400).json({ error: 'Messages required' })
-  }
-
-  // ── Fetch all config from Supabase in parallel ──
+  // Limits, message caps and the "actions only from a validated tool call"
+  // rule live in api/_lib/chat-core.js (Deno-tested). This wires them up.
   const headers = {
     'apikey': supabaseKey,
     'Authorization': `Bearer ${supabaseKey}`,
   }
+  const sb = createClient(supabaseUrl, supabaseKey)
 
-  let settings = {}, businessInfo = [], faqs = [], triggers = []
-
-  try {
-    const [settingsRes, bizRes, faqRes, trigRes] = await Promise.all([
-      fetch(`${supabaseUrl}/rest/v1/admin_settings?select=key,value`, { headers }),
-      fetch(`${supabaseUrl}/rest/v1/business_info?select=*&active=eq.true&order=display_order`, { headers }),
-      fetch(`${supabaseUrl}/rest/v1/chatbot_faqs?select=*&active=eq.true`, { headers }),
-      fetch(`${supabaseUrl}/rest/v1/automation_triggers?select=*&active=eq.true&trigger_source=eq.chatbot`, { headers }),
-    ])
-
-    const settingsData = await settingsRes.json()
-    if (Array.isArray(settingsData)) {
-      for (const s of settingsData) settings[s.key] = s.value
-    }
-    businessInfo = await bizRes.json() || []
-    faqs = await faqRes.json() || []
-    triggers = await trigRes.json() || []
-  } catch (e) {
-    console.error('Failed to fetch config:', e.message)
-  }
-
-  const openaiKey = settings.openai_api_key || process.env.OPENAI_API_KEY
-  if (!openaiKey) {
-    return res.status(500).json({ error: 'OpenAI API key not configured. Go to Admin → Settings.' })
-  }
-
-  const model = settings.chatbot_model || 'gpt-4o-mini'
-  const maxTokens = parseInt(settings.chatbot_max_tokens) || 300
-  const personality = settings.chatbot_personality || 'professional'
-  const leadCapture = settings.chatbot_lead_capture !== 'false'
-
-  // ── Build system prompt ──
-  let systemPrompt = settings.chatbot_system_prompt || 'You are Haze, the friendly AI assistant for Haze Tech Solutions.'
-
-  // Add personality instruction
-  const tones = {
-    professional: 'Be professional, knowledgeable, and concise.',
-    friendly: 'Be warm, friendly, and conversational. Use casual language.',
-    casual: 'Be super casual and fun. Use emojis occasionally.',
-  }
-  systemPrompt += `\n\nTone: ${tones[personality] || tones.professional}`
-
-  // Add business info context
-  if (businessInfo.length > 0) {
-    systemPrompt += '\n\n=== BUSINESS INFORMATION ===\n'
-    for (const info of businessInfo) {
-      systemPrompt += `\n[${info.category.toUpperCase()}: ${info.title}]\n${info.content}\n`
-    }
-  }
-
-  // Add FAQ knowledge
-  if (faqs.length > 0) {
-    systemPrompt += '\n\n=== FREQUENTLY ASKED QUESTIONS ===\nUse these to answer visitor questions accurately:\n'
-    for (const faq of faqs) {
-      systemPrompt += `\nQ: ${faq.question}\nA: ${faq.answer}\n`
-    }
-  }
-
-  // Add trigger awareness
-  if (triggers.length > 0) {
-    systemPrompt += '\n\n=== AVAILABLE ACTIONS ===\nYou can trigger these actions when visitors request them. When you detect a match, include the exact tag [TRIGGER:trigger_name] in your response (the system will handle the rest):\n'
-    for (const t of triggers) {
-      systemPrompt += `\n- "${t.name}": Trigger phrases: ${(t.trigger_phrases || []).join(', ')}. ${t.description || ''} → Use tag [TRIGGER:${t.name}]\n`
-    }
-  }
-
-  // Lead capture instruction
-  if (leadCapture) {
-    systemPrompt += '\n\nIMPORTANT: Gently guide visitors to share their name and email. When they do, acknowledge warmly and say the team will reach out within 24 hours.'
-  }
-
-  systemPrompt += '\n\nKeep responses SHORT (2-3 sentences max). Never use markdown formatting. Write conversationally.'
-
-  // ── Call OpenAI ──
-  try {
-    const { data: aiData } = await trackedOpenAi({
-      apiKey: openaiKey,
-      model,
-      messages: [
-        { role: 'system', content: systemPrompt },
-        ...messages.slice(-10),
-      ],
-      params: { max_tokens: maxTokens, temperature: 0.7 },
-      distinctId: sessionId || 'anonymous',
-      eventProperties: { surface: 'chatbot' },
-    })
-
-    let reply = aiData.choices?.[0]?.message?.content || 'Sorry, something went wrong.'
-
-    // ── Check for trigger tags and fire webhooks ──
-    const triggerMatch = reply.match(/\[TRIGGER:([^\]]+)\]/g)
-    if (triggerMatch) {
-      for (const tag of triggerMatch) {
-        const triggerName = tag.replace('[TRIGGER:', '').replace(']', '')
-        const trigger = triggers.find(t => t.name === triggerName)
-        if (trigger && trigger.webhook_url) {
-          // Fire the n8n webhook asynchronously
-          fetch(trigger.webhook_url, {
-            method: trigger.webhook_method || 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              ...(trigger.webhook_headers || {}),
-            },
-            body: JSON.stringify({
-              trigger: triggerName,
-              sessionId,
-              messages: messages.slice(-5),
-              timestamp: new Date().toISOString(),
-            }),
-          }).catch(e => console.error(`Trigger ${triggerName} failed:`, e.message))
+  const deps = {
+    checkLimits: (limits) => checkRateLimits(sb, limits),
+    loadConfig: async () => {
+      const settings = {}
+      let businessInfo = [], faqs = [], triggers = []
+      try {
+        const [settingsRes, bizRes, faqRes, trigRes] = await Promise.all([
+          fetch(`${supabaseUrl}/rest/v1/admin_settings?select=key,value`, { headers }),
+          fetch(`${supabaseUrl}/rest/v1/business_info?select=*&active=eq.true&order=display_order`, { headers }),
+          fetch(`${supabaseUrl}/rest/v1/chatbot_faqs?select=*&active=eq.true`, { headers }),
+          fetch(`${supabaseUrl}/rest/v1/automation_triggers?select=*&active=eq.true&trigger_source=eq.chatbot`, { headers }),
+        ])
+        const settingsData = await settingsRes.json()
+        if (Array.isArray(settingsData)) {
+          for (const s of settingsData) settings[s.key] = s.value
         }
+        const asArray = (v) => (Array.isArray(v) ? v : [])
+        businessInfo = asArray(await bizRes.json())
+        faqs = asArray(await faqRes.json())
+        triggers = asArray(await trigRes.json())
+      } catch (e) {
+        console.error('Failed to fetch config:', e.message)
       }
-      // Remove trigger tags from the reply shown to user
-      reply = reply.replace(/\[TRIGGER:[^\]]+\]/g, '').trim()
-    }
-
-    // ── Log this exchange for Conversations analytics (best-effort) ──
-    // Stateless chat: each POST carries the full history, so persist only the
+      if (!settings.openai_api_key && process.env.OPENAI_API_KEY) settings.openai_api_key = process.env.OPENAI_API_KEY
+      return { settings, businessInfo, faqs, triggers }
+    },
+    callOpenAi: async ({ apiKey, model, messages, params, distinctId }) => {
+      const { data } = await trackedOpenAi({
+        apiKey, model, messages, params, distinctId,
+        eventProperties: { surface: 'chatbot' },
+      })
+      if (data?.error) console.error('Chat OpenAI error:', data.error.message || data.error)
+      return data?.choices?.[0]?.message || null
+    },
+    // Only reached for an allowlisted trigger chosen by a validated tool call
+    // that won its once-per-conversation / per-IP / site-wide claim.
+    fireWebhook: async (trigger, payload) => {
+      const r = await fetch(trigger.webhook_url, {
+        method: trigger.webhook_method || 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(trigger.webhook_headers || {}),
+        },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(5000),
+      })
+      if (!r.ok) console.error(`Trigger ${trigger.name} answered ${r.status}`)
+    },
+    // Conversations analytics (best-effort): stateless chat, so persist only the
     // newest user turn + this reply. Never blocks the response.
-    if (sessionId) {
-      const lastUser = [...messages].reverse().find((m) => m.role === 'user')
+    logExchange: (sessionId, lastUser, reply) => {
       const rows = []
-      if (lastUser?.content) rows.push({ session_id: sessionId, channel: 'web', role: 'user', content: String(lastUser.content).slice(0, 4000) })
-      rows.push({ session_id: sessionId, channel: 'web', role: 'assistant', content: reply.slice(0, 4000) })
+      if (lastUser) rows.push({ session_id: sessionId, channel: 'web', role: 'user', content: String(lastUser).slice(0, 4000) })
+      rows.push({ session_id: sessionId, channel: 'web', role: 'assistant', content: String(reply).slice(0, 4000) })
       fetch(`${supabaseUrl}/rest/v1/chat_messages`, {
         method: 'POST',
         headers: { ...headers, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
         body: JSON.stringify(rows),
       }).catch((e) => console.error('chat log failed:', e.message))
-    }
+    },
+  }
 
-    return res.status(200).json({ reply })
+  try {
+    const out = await handleChatPost({ body: req.body, ip: clientIp(req), deps })
+    return res.status(out.status).json(out.json)
   } catch (err) {
     console.error('Chat error:', err)
-    return res.status(500).json({ error: err.message })
+    return res.status(500).json({ error: 'chat_failed', reply: "Sorry, I'm having trouble right now. Please try our contact form!" })
   }
 }
