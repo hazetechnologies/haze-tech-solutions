@@ -42,10 +42,19 @@ on conflict (user_id) do nothing;
 -- Fail closed on the lock-out side too: if the seed matched nobody (email
 -- changed, account deleted) abort instead of leaving the admin portal with no
 -- admins.
+-- Also fail closed on the other side: the list must be EXACTLY the intended
+-- account. If app_admins already existed with other rows (e.g. someone ran an
+-- old script that seeded every tenant-less user), abort rather than keep them.
 do $$
+declare
+  intended uuid;
 begin
-  if not exists (select 1 from public.app_admins) then
-    raise exception 'F-0219: app_admins is empty after seeding; refusing to repoint is_admin()';
+  select id into intended from auth.users where lower(email) = 'info@hazetechsolutions.com';
+  if intended is null or not exists (select 1 from public.app_admins where user_id = intended) then
+    raise exception 'F-0219: info@hazetechsolutions.com is not in app_admins after seeding; refusing to repoint is_admin()';
+  end if;
+  if exists (select 1 from public.app_admins where user_id <> intended) then
+    raise exception 'F-0219: app_admins holds accounts other than info@hazetechsolutions.com; review them before applying';
   end if;
 end $$;
 
