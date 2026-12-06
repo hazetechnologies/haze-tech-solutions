@@ -4,6 +4,7 @@ import { useAuth } from '../../lib/AuthContext'
 import { supabase } from '../../lib/supabase'
 import { Lock } from 'lucide-react'
 import { trackEvent } from '../../lib/telemetry'
+import { isAdminUser } from '../../lib/isAdmin'
 
 const CAPTCHA_SITE_KEY = '6LcXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX' // Replace with your reCAPTCHA site key
 
@@ -79,6 +80,12 @@ export default function AdminLogin() {
       if (authError) {
         trackEvent('portal_login_failed', { surface: 'admin', error_code: authError.message })
         setError(authError.message || 'Invalid credentials. Please try again.')
+        newCaptcha()
+      } else if (!(await isAdminUser())) {
+        // Valid account, but not on the admin allowlist (F-0219).
+        await supabase.auth.signOut()
+        trackEvent('portal_login_failed', { surface: 'admin', error_code: 'not_admin' })
+        setError('This account does not have admin access.')
         newCaptcha()
       } else {
         trackEvent('portal_login_succeeded', { surface: 'admin' })
