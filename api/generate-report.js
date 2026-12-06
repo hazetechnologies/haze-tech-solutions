@@ -1,44 +1,108 @@
+// api/generate-report.js — AI automation plan for a contact-form lead.
+// Public, but gated (security finding F-0110): the caller must hold the
+// one-time report token /api/submit-lead issued for that lead, or be a
+// signed-in admin. Limits, token rules and the "one report per lead" rule live
+// in api/_lib/generate-report-core.js (Deno-tested); this file only wires them
+// to Supabase and OpenAI.
+import { createClient } from '@supabase/supabase-js'
 import { trackedOpenAi } from './_lib/tracked-openai.js'
+import { requireAdmin } from './_lib/require-admin.js'
+import { clientIp, checkRateLimits } from './_lib/rate-limit.js'
+import { handleGenerateReport } from './_lib/generate-report-core.js'
+
+const LEAD_COLUMNS = 'id,name,business_name,website,industry,goals,repetitive_task,payment_process,vendor_process,message'
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method not allowed' })
+    res.setHeader('Allow', 'POST')
+    return res.status(405).json({ error: 'method_not_allowed', message: 'POST only' })
   }
 
   const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL
   const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
-
   if (!supabaseServiceKey) {
-    return res.status(500).json({ error: 'Service key not configured' })
+    return res.status(500).json({ error: 'config_error', message: 'Service key not configured' })
   }
 
-  // Fetch API key and model from admin_settings in Supabase
-  let openaiKey = process.env.OPENAI_API_KEY || ''
-  let model = 'gpt-4o'
+  // An Authorization header means "I am an admin": verify it or refuse.
+  let isAdmin = false
+  if (req.headers?.authorization) {
+    const ctx = await requireAdmin(req, res)
+    if (!ctx) return
+    isAdmin = true
+  }
+
+  const sb = createClient(supabaseUrl, supabaseServiceKey)
+  const nowIso = () => new Date().toISOString()
+
+  const deps = {
+    checkLimits: (limits) => checkRateLimits(sb, limits),
+    reportExists: async (leadId) => {
+      const { data, error } = await sb.from('automation_reports').select('id').eq('lead_id', leadId).limit(1)
+      if (error) { console.error('[generate-report] report lookup:', error.message); return null }
+      return Array.isArray(data) && data.length > 0
+    },
+    // One UPDATE that only matches an unused, unexpired token with this hash:
+    // concurrent requests with the same token cannot both win.
+    consumeToken: async (leadId, tokenHash) => {
+      const { data, error } = await sb.from('lead_report_tokens')
+        .update({ used_at: nowIso() })
+        .eq('lead_id', leadId).eq('token_hash', tokenHash)
+        .is('used_at', null).gt('expires_at', nowIso())
+        .select('lead_id')
+      if (error) { console.error('[generate-report] token consume:', error.message); return false }
+      return Array.isArray(data) && data.length === 1
+    },
+    releaseToken: async (leadId, tokenHash) => {
+      const { error } = await sb.from('lead_report_tokens').update({ used_at: null })
+        .eq('lead_id', leadId).eq('token_hash', tokenHash)
+      if (error) console.error('[generate-report] token release:', error.message)
+    },
+    loadLead: async (leadId) => {
+      const { data, error } = await sb.from('leads').select(LEAD_COLUMNS).eq('id', leadId).maybeSingle()
+      if (error) { console.error('[generate-report] lead lookup:', error.message); return null }
+      return data
+    },
+    getOpenAiConfig: async () => {
+      let apiKey = process.env.OPENAI_API_KEY || ''
+      let model = 'gpt-4o'
+      const { data, error } = await sb.from('admin_settings').select('key,value').in('key', ['openai_api_key', 'report_model'])
+      if (error) console.error('Failed to fetch settings:', error.message)
+      for (const s of data || []) {
+        if (s.key === 'openai_api_key' && s.value) apiKey = s.value
+        if (s.key === 'report_model' && s.value) model = s.value
+      }
+      return { apiKey, model }
+    },
+    buildMessages,
+    callOpenAi: async ({ apiKey, model, messages, distinctId }) => {
+      const { data } = await trackedOpenAi({
+        apiKey,
+        model,
+        messages,
+        params: { max_tokens: 2500, temperature: 0.7 },
+        distinctId,
+        eventProperties: { surface: 'automation-report' },
+      })
+      return data?.choices?.[0]?.message?.content || null
+    },
+    saveReport: async (leadId, report) => {
+      const { error } = await sb.from('automation_reports').insert({ lead_id: leadId, report, status: 'generated' })
+      if (error) { console.error('Supabase save error:', error.message); return false }
+      return true
+    },
+  }
 
   try {
-    const settingsRes = await fetch(`${supabaseUrl}/rest/v1/admin_settings?select=key,value&key=in.(openai_api_key,report_model)`, {
-      headers: {
-        'apikey': supabaseServiceKey,
-        'Authorization': `Bearer ${supabaseServiceKey}`,
-      },
-    })
-    const settingsData = await settingsRes.json()
-    for (const s of settingsData) {
-      if (s.key === 'openai_api_key' && s.value) openaiKey = s.value
-      if (s.key === 'report_model' && s.value) model = s.value
-    }
-  } catch (e) {
-    console.error('Failed to fetch settings:', e.message)
+    const out = await handleGenerateReport({ body: req.body, ip: clientIp(req), isAdmin, deps })
+    return res.status(out.status).json(out.json)
+  } catch (err) {
+    console.error('Report generation error:', err)
+    return res.status(500).json({ error: 'internal_error', message: 'Report generation failed' })
   }
+}
 
-  if (!openaiKey) {
-    return res.status(500).json({ error: 'OpenAI API key not configured. Go to Admin → Settings to add it.' })
-  }
-
-  const lead = req.body
-
-  const systemPrompt = `You are a senior AI automation consultant at Haze Tech Solutions. You specialize in building n8n automation workflows for businesses.
+const SYSTEM_PROMPT = `You are a senior AI automation consultant at Haze Tech Solutions. You specialize in building n8n automation workflows for businesses.
 
 You have expert knowledge of all n8n nodes and integrations. Here is your reference:
 
@@ -178,6 +242,8 @@ When recommending workflows, you MUST:
 4. Be specific about what each node does in the workflow
 5. Only recommend nodes that actually exist in n8n`
 
+// Built from the lead row in the database (not the request body).
+function buildMessages(lead) {
   const userPrompt = `Analyze this client's business and create a detailed automation plan.
 
 CLIENT INFORMATION:
@@ -217,50 +283,8 @@ Create a comprehensive automation plan with:
 
 6. RECOMMENDED PACKAGE & PRICING TIER`
 
-  try {
-    const { data: aiData } = await trackedOpenAi({
-      apiKey: openaiKey,
-      model,
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: userPrompt },
-      ],
-      params: { max_tokens: 2500, temperature: 0.7 },
-      distinctId: req.body?.lead_id ?? req.body?.email ?? 'anonymous',
-      eventProperties: { surface: 'automation-report' },
-    })
-
-    const report = aiData.choices?.[0]?.message?.content
-
-    if (!report) {
-      return res.status(500).json({ error: 'Failed to generate report' })
-    }
-
-    // Save to Supabase with service role key
-    if (lead.lead_id) {
-      const saveRes = await fetch(`${supabaseUrl}/rest/v1/automation_reports`, {
-        method: 'POST',
-        headers: {
-          'apikey': supabaseServiceKey,
-          'Authorization': `Bearer ${supabaseServiceKey}`,
-          'Content-Type': 'application/json',
-          'Prefer': 'return=minimal',
-        },
-        body: JSON.stringify({
-          lead_id: lead.lead_id,
-          report,
-          status: 'generated',
-        }),
-      })
-
-      if (!saveRes.ok) {
-        console.error('Supabase save error:', await saveRes.text())
-      }
-    }
-
-    return res.status(200).json({ success: true })
-  } catch (err) {
-    console.error('Report generation error:', err)
-    return res.status(500).json({ error: err.message })
-  }
+  return [
+    { role: 'system', content: SYSTEM_PROMPT },
+    { role: 'user', content: userPrompt },
+  ]
 }
