@@ -16,7 +16,7 @@
 --   2. that account sees 0 rows of public.clients (the admin policy no longer lets it in)
 --   3. a seeded admin (a row in app_admins) IS admin
 --   4. anon (no signed-in user) is NOT admin
---   5. a signed-in user cannot read the admin list itself
+--   5. a signed-in user cannot read, insert, update or delete the admin list
 
 begin;
 
@@ -60,15 +60,29 @@ begin
   raise notice 'PASS 2: fresh account sees 0 clients';
 end $$;
 
--- ── 5: the admin list is not readable by a signed-in user ──
+-- ── 5: a signed-in user can neither read nor change the admin list ──
 do $$
+declare
+  me uuid := auth.uid();
+  stmt text;
 begin
-  begin
-    perform 1 from public.app_admins limit 1;
-    raise exception 'F-0219 FAIL 5: authenticated can read public.app_admins';
-  exception when insufficient_privilege then
-    raise notice 'PASS 5: authenticated cannot read app_admins';
-  end;
+  foreach stmt in array array[
+    'select 1 from public.app_admins limit 1',
+    format('insert into public.app_admins (user_id) values (%L)', me),
+    format('update public.app_admins set user_id = %L', me),
+    'delete from public.app_admins'
+  ] loop
+    begin
+      execute stmt;
+      raise exception 'F-0219 FAIL 5: authenticated was allowed: %', stmt;
+    exception when insufficient_privilege then
+      null;
+    end;
+  end loop;
+  if public.is_admin() then
+    raise exception 'F-0219 FAIL 5: fresh account became admin by writing app_admins';
+  end if;
+  raise notice 'PASS 5: authenticated cannot read, insert, update or delete app_admins';
 end $$;
 
 reset role;
