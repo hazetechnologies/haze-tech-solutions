@@ -1,9 +1,10 @@
 // src/pages/AuditResults.jsx
 import { useEffect, useState, useRef } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { useParams, useLocation, Link } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { trackEvent } from '../lib/telemetry'
+import { loadAuditViewToken } from '../lib/auditViewToken'
 
 const POLL_INTERVAL_MS = 2000
 const MAX_POLL_MS = 5 * 60 * 1000
@@ -34,8 +35,11 @@ const mdComponents = {
 
 export default function AuditResults() {
   const { id } = useParams()
+  const location = useLocation()
+  const viewToken = location.state?.viewToken || loadAuditViewToken(id)
   const [state, setState] = useState({ status: 'pending', progress_message: 'Queued…' })
   const [stalled, setStalled] = useState(false)
+  const [denied, setDenied] = useState(false)
   const startedAt = useRef(Date.now())
 
   useEffect(() => {
@@ -44,9 +48,19 @@ export default function AuditResults() {
 
     async function poll() {
       try {
-        const res = await fetch(`/api/social-audit-status/${id}`)
+        // The report is only readable with the view token this browser got
+        // when it started the audit (F-0242).
+        const res = await fetch(`/api/social-audit-status/${id}`, {
+          headers: viewToken ? { 'X-Audit-Token': viewToken } : {},
+        })
+        if (cancelled) return
+        if (res.status === 400 || res.status === 401 || res.status === 403 || res.status === 404) {
+          setDenied(true)
+          return
+        }
         const data = await res.json()
         if (cancelled) return
+        if (!res.ok) throw new Error(data?.message || `status ${res.status}`)
         setState(data)
 
         if (data.status === 'completed') {
@@ -71,7 +85,19 @@ export default function AuditResults() {
 
     poll()
     return () => { cancelled = true; if (timer) clearTimeout(timer) }
-  }, [id])
+  }, [id, viewToken])
+
+  if (denied) {
+    return (
+      <Container>
+        <h1 style={{ color: '#F1F5F9' }}>This audit link can't be opened here</h1>
+        <p style={{ color: '#CBD5E1' }}>
+          For privacy, a free audit can only be viewed in the browser that requested it. If you need it again, contact us and we'll send it to you.
+        </p>
+        <Link to="/#contact" style={{ color: '#00CFFF' }}>Contact us</Link>
+      </Container>
+    )
+  }
 
   if (stalled) {
     return (

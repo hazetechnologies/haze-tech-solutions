@@ -4,6 +4,7 @@ import { useNavigate, Link } from 'react-router-dom'
 import { Send, AlertCircle, ArrowLeft, Sparkles, Zap, ShieldCheck } from 'lucide-react'
 import { identifyLead, trackEvent, trackLead } from '../lib/telemetry'
 import { getRefCode } from '../lib/affiliateRef'
+import { saveAuditViewToken } from '../lib/auditViewToken'
 
 const INITIAL_FORM = {
   name: '',
@@ -82,12 +83,17 @@ export default function FreeSocialAudit() {
 
       if (!res.ok) {
         const text = await res.text()
-        throw new Error(text || `Request failed (${res.status})`)
+        let message = text
+        try { message = JSON.parse(text)?.message || text } catch { /* not JSON */ }
+        throw new Error(message || `Request failed (${res.status})`)
       }
-      const { audit_id } = await res.json()
+      const { audit_id, view_token } = await res.json()
       if (!audit_id) throw new Error('No audit id returned')
+      // The view token is the only way to read this report (F-0242). Keep it in
+      // this browser so the results page still works after a reload.
+      saveAuditViewToken(audit_id, view_token)
       trackEvent('social_audit_started', { audit_id })
-      navigate(`/audit/${audit_id}`)
+      navigate(`/audit/${audit_id}`, { state: { viewToken: view_token } })
     } catch (err) {
       console.error('start-social-audit failed:', err)
       setErrorMsg(err?.message || 'Something went wrong. Please try again.')
