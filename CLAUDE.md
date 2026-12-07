@@ -117,6 +117,11 @@ operate the site. See `docs/superpowers/specs/2026-10-08-website-delivery-previe
 - `/api/generate-report` needs the one-time `report_token` that
   `/api/submit-lead` returns for AI-Automation contact leads (or an admin
   bearer). Never send lead fields to it; it reads the lead from the DB.
+- The free social audit (`/api/start-social-audit`) is capped per IP, per
+  handle and site-wide (`api/_lib/social-audit-core.js`), and returns a
+  `view_token`; `/api/social-audit-status/:id` needs it as `X-Audit-Token` (or
+  an admin bearer). The `generate-social-audit` Edge Function runs a row only
+  while it is `pending` (claimed once), so re-POSTing an id cannot re-spend.
 - Supabase schema lives in root `supabase-*.sql` and `supabase/`.
 
 ## What's already built here
