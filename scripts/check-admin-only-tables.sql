@@ -53,13 +53,27 @@ begin
      and c.relname in ('admin_settings','automation_triggers','business_info','chatbot_faqs',
                        'portfolio_items','press_releases','brand_kits','social_audits')
      and not (p.polroles::regrole[]::text[] <@ array['service_role'])
+     -- An omitted expression is NOT safe: a policy without USING allows every
+     -- row, so a NULL counts as a failure wherever the command uses it.
+     -- SELECT/DELETE use USING; INSERT uses WITH CHECK; UPDATE/ALL use USING,
+     -- plus WITH CHECK when given (when omitted, Postgres reuses USING).
      and not (
-           coalesce(pg_get_expr(p.polqual, p.polrelid), 'is_admin()') ~ '^\(?(public\.)?is_admin\(\)\)?$'
-       and coalesce(pg_get_expr(p.polwithcheck, p.polrelid), 'is_admin()') ~ '^\(?(public\.)?is_admin\(\)\)?$'
+       case p.polcmd
+         when 'a' then coalesce(pg_get_expr(p.polwithcheck, p.polrelid), '') ~ '^\(?(public\.)?is_admin\(\)\)?$'
+         when 'r' then coalesce(pg_get_expr(p.polqual, p.polrelid), '') ~ '^\(?(public\.)?is_admin\(\)\)?$'
+         when 'd' then coalesce(pg_get_expr(p.polqual, p.polrelid), '') ~ '^\(?(public\.)?is_admin\(\)\)?$'
+         else coalesce(pg_get_expr(p.polqual, p.polrelid), '') ~ '^\(?(public\.)?is_admin\(\)\)?$'
+              and (p.polwithcheck is null
+                   or pg_get_expr(p.polwithcheck, p.polrelid) ~ '^\(?(public\.)?is_admin\(\)\)?$')
+       end
      )
+     -- The two known narrow reads are exempt by name AND exact expression, so
+     -- widening one of them later still fails this check.
      and not (p.polname in ('public_read_portfolio','public_read_press') and p.polcmd = 'r'
               and pg_get_expr(p.polqual, p.polrelid) = '(published = true)')
-     and not (p.polname = 'brand_kits_client_owner_select' and p.polcmd = 'r');
+     and not (p.polname = 'brand_kits_client_owner_select' and p.polcmd = 'r'
+              and regexp_replace(pg_get_expr(p.polqual, p.polrelid), '\s+', ' ', 'g')
+                  = '(client_id IN ( SELECT clients.id FROM clients WHERE (clients.user_id = auth.uid())))');
   if bad is not null then
     raise exception 'FAIL catalog: policies not gated on is_admin(): %', bad;
   end if;
