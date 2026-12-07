@@ -59,6 +59,14 @@ test('target=_blank links get rel="noopener noreferrer" (merged with existing re
   assert.equal(c.hasAttribute('target'), false)
 })
 
+test('class survives only as a language-* hint on code/pre (no borrowed overlay utilities)', () => {
+  const out = clean(
+    '<a class="fixed inset-0 z-50" href="https://evil.example">x</a>' +
+    '<p class="hidden">p</p><code class="language-js fixed">a</code><code class="language-ts">b</code>',
+  )
+  assert.equal(out, '<a href="https://evil.example">x</a><p>p</p><code>a</code><code class="language-ts">b</code>')
+})
+
 test('null/undefined content renders as empty, never throws', () => {
   assert.equal(clean(null), '')
   assert.equal(clean(undefined), '')

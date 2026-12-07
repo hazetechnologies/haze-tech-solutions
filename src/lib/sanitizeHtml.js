@@ -43,6 +43,14 @@ export function createBlogSanitizer(purify) {
     return (html) => escapeHtml(String(html ?? ''))
   }
   purify.addHook('afterSanitizeAttributes', (node) => {
+    // `class` only as a code-highlighting hint. Anywhere else a post could borrow
+    // the site's own utility classes (e.g. "fixed inset-0 z-50") to cover the
+    // page with a link (Codex review).
+    if (node.hasAttribute?.('class')) {
+      const keep = (node.nodeName === 'CODE' || node.nodeName === 'PRE')
+        && /^language-[\w-]{1,40}$/.test(node.getAttribute('class'))
+      if (!keep) node.removeAttribute('class')
+    }
     if (node.nodeName !== 'A' || !node.hasAttribute('target')) return
     if (node.getAttribute('target') !== '_blank') {
       // Only "new tab" is a legitimate target in a blog body.
