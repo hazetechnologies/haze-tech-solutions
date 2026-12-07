@@ -20,8 +20,8 @@ Agency platform. Vite + React 19 + Supabase, deployed on Vercel.
 
 ## Baseline noise — do not chase this
 
-- **`npm run lint` exits 1 with 52 errors and 3 warnings** on a clean checkout
-  (verified 2026-10-10). This is the pre-existing baseline, not your change.
+- **`npm run lint` exits 1 with 59 errors and 3 warnings** on a clean checkout
+  (verified 2026-12-06 at 3881355; was 52 on 2026-10-10). This is the pre-existing baseline, not your change.
   The bar is: no *new* errors in files you touched. Don't fix the backlog
   unless asked. Almost all of it is unused `motion` imports and unused `Icon`
   destructures.
@@ -37,6 +37,20 @@ Agency platform. Vite + React 19 + Supabase, deployed on Vercel.
   must run under a BARE `deno test` with no permission flags — a test that
   needs `--allow-read` breaks the documented invocation, so import what you
   need instead of reading it off disk.
+
+## Who is an admin
+
+Two allowlists, one per layer — never infer admin from "has no clients or
+affiliates row" (F-0219: public sign-up is open, so that made every new account
+an admin):
+
+- **Database / RLS and the admin UI:** `public.app_admins` (one row per admin
+  `user_id`), read by `public.is_admin()`. The browser asks through
+  `src/lib/isAdmin.js`. Clients cannot read or write the table.
+- **`api/*` routes:** the `ADMIN_EMAILS` env var (`api/_lib/require-admin.js`).
+
+Adding an admin means both. `scripts/check-admin-rls.sql` checks the database
+side inside a rolled-back transaction (SQL editor, or `psql -v ON_ERROR_STOP=1 -f`).
 
 ## Website templates
 
