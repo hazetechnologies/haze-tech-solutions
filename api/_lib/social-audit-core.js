@@ -3,7 +3,7 @@
 //
 // /api/start-social-audit stays public (it is the lead magnet), but every
 // accepted call inserts a social_audits row and starts a paid AI audit
-// (gpt-4o vision + Instagram/YouTube API quota), so it is capped durably:
+// (gpt-4o-mini vision + Instagram/YouTube API quota), so it is capped durably:
 //   - per connection (IP), per hour and per day,
 //   - per audited handle per day (the same account can't be re-audited in a loop),
 //   - site-wide per day (the hard ceiling on spend).
@@ -28,8 +28,11 @@ export const SOCIAL_AUDIT_LIMITS = {
   perIpDay: { bucket: 'social-audit:ip:1d', limit: 4, windowSec: 86400 },
   // The same IG/YT account: one audit plus one retry per day.
   perHandleDay: { bucket: 'social-audit:handle:1d', limit: 2, windowSec: 86400 },
-  // Hard ceiling on paid runs from rotating IPs: ~25 x ~$0.10-0.20 of gpt-4o
-  // vision per day, and well inside the YouTube Data API daily quota.
+  // Hard ceiling on paid runs from rotating IPs: 25 gpt-4o-mini vision calls
+  // (+1 retry each) a day is cents-to-low-dollars, and well inside the YouTube
+  // Data API daily quota and the Instagram Business Discovery rate limit.
+  // The Edge Function runs each social_audits row at most once
+  // (generate-social-audit/lib/claim-audit.ts), so these caps are the ceiling.
   globalDay: { bucket: 'social-audit:global:1d', limit: 25, windowSec: 86400 },
 }
 

@@ -1,6 +1,7 @@
 // supabase/functions/generate-social-audit/index.ts
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { validateInputs } from './lib/validate-inputs.ts'
+import { claimPendingAudit } from './lib/claim-audit.ts'
 import { fetchInstagram } from './lib/fetch-instagram.ts'
 import { fetchYouTube } from './lib/fetch-youtube.ts'
 import { buildPrompt, REPORT_JSON_SCHEMA } from './lib/build-prompt.ts'
@@ -49,16 +50,17 @@ async function processAudit(audit_id: string): Promise<void> {
     await supabase.from('social_audits').update(patch).eq('id', audit_id)
   }
 
-  try {
-    const { data: row, error: readErr } = await supabase
-      .from('social_audits').select('inputs').eq('id', audit_id).single()
-    if (readErr || !row) {
-      await update({ status: 'failed', error: `row not found: ${readErr?.message}` })
-      return
-    }
+  // Claim the row first: only a 'pending' audit runs, exactly once. A repeat or
+  // direct POST for an audit that already ran (or is running) does nothing, and
+  // must not touch the row.
+  const claimed = await claimPendingAudit(supabase, audit_id)
+  if (!claimed) {
+    console.warn(`generate-social-audit: ${audit_id} is not pending (or missing); skipped`)
+    return
+  }
 
-    const inputs = validateInputs(row.inputs)
-    await update({ status: 'fetching', progress_message: 'Fetching platform data…' })
+  try {
+    const inputs = validateInputs(claimed.inputs)
 
     const raw: RawData = { warnings: [] }
     const fetches: Promise<void>[] = []
