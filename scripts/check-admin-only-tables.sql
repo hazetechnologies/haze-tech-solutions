@@ -38,6 +38,34 @@ begin
   perform set_config('chk.n.pub_press',           (select count(*) from public.press_releases where published)::text, true);
 end $$;
 
+-- ── 0. catalog: every policy on these tables that applies to anyone other
+--       than service_role must be admin-gated, or be one of the two known
+--       narrow ones (published portfolio/press reads, a client's own kits).
+--       This catches a permissive INSERT/UPDATE policy on any of the 8 tables
+--       even where the behavioural checks below don't try that command. ──
+do $$
+declare
+  bad text;
+begin
+  select string_agg(c.relname || '.' || p.polname, ', ') into bad
+    from pg_policy p join pg_class c on c.oid = p.polrelid
+   where c.relnamespace = 'public'::regnamespace
+     and c.relname in ('admin_settings','automation_triggers','business_info','chatbot_faqs',
+                       'portfolio_items','press_releases','brand_kits','social_audits')
+     and not (p.polroles::regrole[]::text[] <@ array['service_role'])
+     and not (
+           coalesce(pg_get_expr(p.polqual, p.polrelid), 'is_admin()') ~ '^\(?(public\.)?is_admin\(\)\)?$'
+       and coalesce(pg_get_expr(p.polwithcheck, p.polrelid), 'is_admin()') ~ '^\(?(public\.)?is_admin\(\)\)?$'
+     )
+     and not (p.polname in ('public_read_portfolio','public_read_press') and p.polcmd = 'r'
+              and pg_get_expr(p.polqual, p.polrelid) = '(published = true)')
+     and not (p.polname = 'brand_kits_client_owner_select' and p.polcmd = 'r');
+  if bad is not null then
+    raise exception 'FAIL catalog: policies not gated on is_admin(): %', bad;
+  end if;
+  raise notice 'PASS catalog: every non-service policy on the 8 tables is admin-gated or a known narrow read';
+end $$;
+
 -- ── a fresh, non-admin account ──
 select set_config('request.jwt.claims',
   json_build_object('sub', current_setting('chk.fresh'), 'role', 'authenticated')::text, true);
