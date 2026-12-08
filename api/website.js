@@ -368,9 +368,8 @@ async function affiliateSubmitLead(req, res) {
       lead: { name, email, business_name: row.business_name, service_interest: row.service_interest, message: row.message },
     })
   } catch (e) { console.error('affiliate.lead notify failed:', e?.message || e) }
-  const hzLeadId = hazeceoEventId('hts-lead', lead.id)
-  await sendToHazeceo('new_lead', hzLeadId, {
-    lead_id: hzLeadId, name, email, company: row.business_name,
+  await sendToHazeceo('new_lead', hazeceoEventId('hts-lead', lead.id), {
+    name, email, company: row.business_name,
     message: [`Referred by affiliate ${aff.name || ''}`.trim(), row.service_interest, row.message].filter(Boolean).join(' | '),
     page: 'https://www.hazetechsolutions.com/affiliate',
   })
@@ -2405,9 +2404,8 @@ async function publicCheckout(req, res) {
   })
   // A new account at checkout is a sign-up (the purchase itself is sent by the
   // Stripe webhook once paid).
-  const hzClientId = hazeceoEventId('hts-client', client.id)
-  await sendToHazeceo('new_lead', hzClientId, {
-    lead_id: hzClientId, name: client.name, email: client.email, phone, company,
+  await sendToHazeceo('new_lead', hazeceoEventId('hts-client', client.id), {
+    name: client.name, email: client.email, phone, company,
     message: 'Created an account at checkout', page: `${siteUrl()}/pricing`,
   })
   return res.status(200).json({ ...result, client_id: client.id })
@@ -2677,9 +2675,8 @@ async function publicCartCheckout(req, res) {
   })
   // A new account at checkout is a sign-up (the purchase itself is sent by the
   // Stripe webhook once paid).
-  const hzClientId = hazeceoEventId('hts-client', client.id)
-  await sendToHazeceo('new_lead', hzClientId, {
-    lead_id: hzClientId, name: client.name, email: client.email, phone, company,
+  await sendToHazeceo('new_lead', hazeceoEventId('hts-client', client.id), {
+    name: client.name, email: client.email, phone, company,
     message: 'Created an account at checkout', page: `${siteUrl()}/cart`,
   })
   return res.status(200).json({ ...result, client_id: client.id })

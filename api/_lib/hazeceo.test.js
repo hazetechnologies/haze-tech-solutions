@@ -1,5 +1,5 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts'
-import { HAZECEO_EVENTS_URL, buildHazeceoBody, hazeceoData, hazeceoEventId, hazeceoPage, sendToHazeceo, signHazeceo } from './hazeceo.js'
+import { HAZECEO_EVENTS_URL, buildHazeceoBody, hazeceoData, hazeceoEventId, sendToHazeceo, signHazeceo } from './hazeceo.js'
 
 const FAKE_SECRET = 'hzi_fake_test_secret_not_real'
 const ENV = { HAZECEO_SECRET: FAKE_SECRET, HAZECEO_SOURCE: '00000000-0000-0000-0000-000000000000.0123456789abcdef' }
@@ -31,12 +31,9 @@ Deno.test('payload carries only the whitelisted fields, single-line and capped',
   assertEquals(hazeceoData({ phone: null }), {})
 })
 
-Deno.test('event id and page helpers', () => {
+Deno.test('event id helper', () => {
   assertEquals(hazeceoEventId('hts-lead', 'ab cd'), 'hts-lead-abcd')
   assertEquals(hazeceoEventId('x', 'y'.repeat(200)).length, 100)
-  assertEquals(hazeceoPage('https://www.hazetechsolutions.com/contact?ref=ABC#top'), 'https://www.hazetechsolutions.com/contact')
-  assertEquals(hazeceoPage('javascript:alert(1)'), undefined)
-  assertEquals(hazeceoPage('not a url'), undefined)
 })
 
 Deno.test('sends a signed request with the documented headers', async () => {

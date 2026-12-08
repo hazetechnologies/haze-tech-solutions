@@ -38,16 +38,6 @@ export function hazeceoData(fields = {}) {
   return data
 }
 
-// A page URL without its query string / fragment (those can carry tokens).
-export function hazeceoPage(url) {
-  if (!url) return undefined
-  try {
-    const u = new URL(String(url))
-    if (u.protocol !== 'https:' && u.protocol !== 'http:') return undefined
-    return `${u.origin}${u.pathname}`
-  } catch { return undefined }
-}
-
 export function buildHazeceoBody(event, id, fields) {
   return JSON.stringify({ id, event, data: hazeceoData(fields) })
 }

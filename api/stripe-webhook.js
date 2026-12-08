@@ -69,7 +69,7 @@ export default async function handler(req, res) {
           const sub = await stripe.subscriptions.retrieve(session.subscription)
           // Was this subscription already recorded? (webhook redelivery guard)
           const { data: priorSub } = await sb.from('subscriptions').select('id').eq('stripe_subscription_id', sub.id).maybeSingle()
-          await sb.from('subscriptions').upsert({
+          const { error: subErr } = await sb.from('subscriptions').upsert({
             client_id: clientId,
             stripe_customer_id: sub.customer,
             stripe_subscription_id: sub.id,
@@ -91,7 +91,9 @@ export default async function handler(req, res) {
               clientEmail: subClient?.email,
               planName: sub.items.data[0]?.price?.nickname || undefined,
             })
-            await toHazeceo(hazeceoEventId('hts-sub', sub.id), subClient,
+            // Only once the subscription is saved and actually paid (or free/trial):
+            // an async payment method completes checkout while still unpaid.
+            if (!subErr && session.payment_status !== 'unpaid') await toHazeceo(hazeceoEventId('hts-sub', sub.id), subClient,
               `Started a subscription${sub.items.data[0]?.price?.nickname ? `: ${sub.items.data[0].price.nickname}` : ''}`)
             // Affiliate commission on first subscription (idempotent; never throws).
             const firstAmount = sub.items.data[0]?.price?.unit_amount ?? null

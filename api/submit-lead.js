@@ -6,7 +6,7 @@ import { createClient } from '@supabase/supabase-js'
 import { sendLeadConfirmation } from './_lib/lead-confirm.js'
 import { REPORT_SERVICES, REPORT_TOKEN_TTL_MS, TOKEN_ISSUE_LIMITS, hashReportToken, newReportToken } from './_lib/report-token.js'
 import { checkRateLimits, clientIp } from './_lib/rate-limit.js'
-import { hazeceoEventId, hazeceoPage, sendToHazeceo } from './_lib/hazeceo.js'
+import { hazeceoEventId, sendToHazeceo } from './_lib/hazeceo.js'
 
 // Whitelisted string columns + max lengths (trim + cap so a public caller can't
 // stuff huge values into the table).
@@ -90,11 +90,12 @@ export default async function handler(req, res) {
 
   // Branded "thanks, we'll be in touch" email to the prospect. Best-effort.
   try { await sendLeadConfirmation(email, name) } catch (e) { console.error('lead confirmation email failed:', e?.message || e) }
-  // Forward the saved lead to HAZECEO (signed, server-side, never blocks the form).
-  const hzId = hazeceoEventId('hts-lead', data.id)
-  await sendToHazeceo('new_lead', hzId, {
-    lead_id: hzId, name, email, company: row.business_name, message: row.message || row.goals,
-    page: hazeceoPage(req.headers?.referer) || (row.source === 'audit' ? 'https://www.hazetechsolutions.com/audit' : 'https://www.hazetechsolutions.com/'),
+  // Forward the saved lead to HAZECEO (signed, server-side, never throws). No
+  // lead_id: HAZECEO then keys the pipeline deal on the email, so a person who
+  // submits twice gets one deal. Fixed page values (never the Referer).
+  await sendToHazeceo('new_lead', hazeceoEventId('hts-lead', data.id), {
+    name, email, company: row.business_name, message: row.message || row.goals,
+    page: row.source === 'audit' ? 'https://www.hazetechsolutions.com/audit' : 'https://www.hazetechsolutions.com/',
   })
   return res.status(200).json({ lead: reportToken ? { id: data.id, report_token: reportToken } : { id: data.id } })
 }
