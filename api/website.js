@@ -36,6 +36,8 @@ import { isValidTemplateId } from '../src/lib/websiteTemplates.js'
 // The text-message program. The consent wording stored with each sign-up is the
 // server's copy from here, never what the browser sent.
 import { validateSmsOptIn, CONSENT_TEXT, CONSENT_VERSION } from '../src/lib/smsProgram.js'
+import { hazeceoEventId, sendToHazeceo } from './_lib/hazeceo.js'
+import { createHash } from 'node:crypto'
 
 const EDGE_FN = process.env.SUPABASE_EDGE_FUNCTION_URL
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -136,6 +138,14 @@ async function smsOptIn(req, res) {
   if (outcome === 'rate_limited') return res.status(429).json({ error: 'rate_limited', message: 'Too many sign-ups from this connection. Try again in an hour.' })
   if (outcome === 'duplicate') return res.status(200).json({ ok: true })
   try { await emitNotification(sb, 'sms.optin', { optin: { name: v.value.name, phone: v.value.phone } }) } catch (e) { console.error('[sms-optin] notify:', e?.message || e) }
+  // Forward the new text sign-up to HAZECEO. No row id comes back, so the event id
+  // is a hash of the number + day (the same window sms_optin_record dedupes on).
+  const smsKey = createHash('sha256').update(String(v.value.phone)).digest('hex').slice(0, 24)
+  const hzSmsId = hazeceoEventId('hts-sms', `${smsKey}-${new Date().toISOString().slice(0, 10)}`)
+  await sendToHazeceo('new_lead', hzSmsId, {
+    lead_id: hzSmsId, name: v.value.name, phone: v.value.phone, message: 'Signed up for text messages',
+    page: 'https://www.hazetechsolutions.com/',
+  })
   return res.status(200).json({ ok: true })
 }
 
@@ -358,6 +368,12 @@ async function affiliateSubmitLead(req, res) {
       lead: { name, email, business_name: row.business_name, service_interest: row.service_interest, message: row.message },
     })
   } catch (e) { console.error('affiliate.lead notify failed:', e?.message || e) }
+  const hzLeadId = hazeceoEventId('hts-lead', lead.id)
+  await sendToHazeceo('new_lead', hzLeadId, {
+    lead_id: hzLeadId, name, email, company: row.business_name,
+    message: [`Referred by affiliate ${aff.name || ''}`.trim(), row.service_interest, row.message].filter(Boolean).join(' | '),
+    page: 'https://www.hazetechsolutions.com/affiliate',
+  })
   return res.status(200).json({ ok: true, lead: { id: lead.id } })
 }
 
@@ -2387,6 +2403,13 @@ async function publicCheckout(req, res) {
     client: { id: client.id, name: client.name, email: client.email, company: company || null },
     source: 'self-signup',
   })
+  // A new account at checkout is a sign-up (the purchase itself is sent by the
+  // Stripe webhook once paid).
+  const hzClientId = hazeceoEventId('hts-client', client.id)
+  await sendToHazeceo('new_lead', hzClientId, {
+    lead_id: hzClientId, name: client.name, email: client.email, phone, company,
+    message: 'Created an account at checkout', page: `${siteUrl()}/pricing`,
+  })
   return res.status(200).json({ ...result, client_id: client.id })
 }
 
@@ -2651,6 +2674,13 @@ async function publicCartCheckout(req, res) {
   await emitNotification(adminClient, 'client.created', {
     client: { id: client.id, name: client.name, email: client.email, company: company || null },
     source: 'self-signup',
+  })
+  // A new account at checkout is a sign-up (the purchase itself is sent by the
+  // Stripe webhook once paid).
+  const hzClientId = hazeceoEventId('hts-client', client.id)
+  await sendToHazeceo('new_lead', hzClientId, {
+    lead_id: hzClientId, name: client.name, email: client.email, phone, company,
+    message: 'Created an account at checkout', page: `${siteUrl()}/cart`,
   })
   return res.status(200).json({ ...result, client_id: client.id })
 }

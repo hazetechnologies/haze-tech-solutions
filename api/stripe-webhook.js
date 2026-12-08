@@ -6,6 +6,7 @@ import { createClient } from '@supabase/supabase-js'
 import { getStripe, getWebhookSecret } from './_lib/stripe.js'
 import { emitNotification } from './_lib/notifications.js'
 import { awardCommissionIfReferred } from './_lib/affiliate-commissions.js'
+import { hazeceoEventId, sendToHazeceo } from './_lib/hazeceo.js'
 
 export const config = { api: { bodyParser: false } }
 
@@ -52,6 +53,12 @@ export default async function handler(req, res) {
   }
 
   const sb = adminClient()
+  // A paid purchase → HAZECEO "new_customer" (live-mode events only, never test
+  // payments). The event id is the Stripe object id, so a redelivery is a
+  // duplicate HAZECEO ignores. Never throws.
+  const toHazeceo = (id, c, message) => event.livemode
+    ? sendToHazeceo('new_customer', id, { name: c?.name, email: c?.email, phone: c?.phone, company: c?.company, message, page: 'https://www.hazetechsolutions.com/' })
+    : null
   try {
     switch (event.type) {
       case 'checkout.session.completed': {
@@ -77,13 +84,15 @@ export default async function handler(req, res) {
             .eq('id', clientId).is('stripe_customer_id', null)
           // Notify only on first creation (skip redeliveries). Best-effort.
           if (!priorSub) {
-            const { data: subClient } = await sb.from('clients').select('id, name, email').eq('id', clientId).maybeSingle()
+            const { data: subClient } = await sb.from('clients').select('id, name, email, phone, company').eq('id', clientId).maybeSingle()
             await emitNotification(sb, 'subscription.created', {
               clientId,
               clientName: subClient?.name,
               clientEmail: subClient?.email,
               planName: sub.items.data[0]?.price?.nickname || undefined,
             })
+            await toHazeceo(hazeceoEventId('hts-sub', sub.id), subClient,
+              `Started a subscription${sub.items.data[0]?.price?.nickname ? `: ${sub.items.data[0].price.nickname}` : ''}`)
             // Affiliate commission on first subscription (idempotent; never throws).
             const firstAmount = sub.items.data[0]?.price?.unit_amount ?? null
             if (firstAmount > 0) {
@@ -96,6 +105,13 @@ export default async function handler(req, res) {
               })
             }
           }
+        }
+        // One-time purchase (one-time plan or cart): no subscription row, so
+        // this is the only place it is confirmed paid.
+        if (session.mode === 'payment' && session.payment_status === 'paid' && clientId) {
+          const { data: buyer } = await sb.from('clients').select('id, name, email, phone, company').eq('id', clientId).maybeSingle()
+          await toHazeceo(hazeceoEventId('hts-checkout', session.id), buyer,
+            `One-time purchase${session.amount_total != null ? `: $${(session.amount_total / 100).toFixed(2)}` : ''}`)
         }
         break
       }
@@ -133,13 +149,15 @@ export default async function handler(req, res) {
         }).eq('stripe_invoice_id', inv.id).neq('status', 'paid').select('id')
         // Notify only for a tracked invoice that just became paid. Best-effort.
         if (transitioned && transitioned.length > 0) {
-          const { data: payer } = await sb.from('clients').select('id, name, email').eq('stripe_customer_id', inv.customer).maybeSingle()
+          const { data: payer } = await sb.from('clients').select('id, name, email, phone, company').eq('stripe_customer_id', inv.customer).maybeSingle()
           await emitNotification(sb, 'invoice.paid', {
             clientId: payer?.id,
             clientName: payer?.name,
             clientEmail: payer?.email,
             amount: inv.amount_paid != null ? (inv.amount_paid / 100).toFixed(2) : undefined,
           })
+          await toHazeceo(hazeceoEventId('hts-invoice', inv.id), payer,
+            `Paid an invoice${inv.amount_paid != null ? `: $${(inv.amount_paid / 100).toFixed(2)}` : ''}`)
           // Affiliate commission on first paid invoice (idempotent; never throws).
           if (payer?.id && inv.amount_paid > 0) {
             await awardCommissionIfReferred(sb, {

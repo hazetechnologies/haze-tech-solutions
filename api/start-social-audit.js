@@ -1,6 +1,7 @@
 // api/start-social-audit.js
 import { createClient } from '@supabase/supabase-js'
 import { sendLeadConfirmation } from './_lib/lead-confirm.js'
+import { hazeceoEventId, sendToHazeceo } from './_lib/hazeceo.js'
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -82,6 +83,12 @@ export default async function handler(req, res) {
               service: 'Social Media Marketing',
             }),
           }).catch(err => console.error('lead-nurture trigger failed:', err))
+          // Forward the new lead to HAZECEO (signed, server-side, never throws).
+          const hzId = hazeceoEventId('hts-lead', insertedLead.id)
+          await sendToHazeceo('new_lead', hzId, {
+            lead_id: hzId, name: inputs.name, email: inputEmail, company: inputs.business_name,
+            message: 'Free social media audit', page: 'https://www.hazetechsolutions.com/free-social-audit',
+          })
         }
       }
     } catch (err) {
