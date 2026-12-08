@@ -91,9 +91,9 @@ export default async function handler(req, res) {
               clientEmail: subClient?.email,
               planName: sub.items.data[0]?.price?.nickname || undefined,
             })
-            // Only once the subscription is saved and actually paid (or free/trial):
-            // an async payment method completes checkout while still unpaid.
-            if (!subErr && session.payment_status !== 'unpaid') await toHazeceo(hazeceoEventId('hts-sub', sub.id), subClient,
+            // Only once the subscription is saved and actually paid: an async
+            // payment method completes checkout unpaid, and a free trial pays nothing.
+            if (!subErr && session.payment_status === 'paid') await toHazeceo(hazeceoEventId('hts-sub', sub.id), subClient,
               `Started a subscription${sub.items.data[0]?.price?.nickname ? `: ${sub.items.data[0].price.nickname}` : ''}`)
             // Affiliate commission on first subscription (idempotent; never throws).
             const firstAmount = sub.items.data[0]?.price?.unit_amount ?? null
