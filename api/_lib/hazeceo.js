@@ -7,6 +7,7 @@
 // HAZECEO_SECRET / HAZECEO_SOURCE are unset, 3 s timeout, every failure is
 // swallowed with a one-line log that carries no personal data.
 import { createHmac } from 'node:crypto'
+import { buildRequest, sanitizeSource, sanitizeSubscription, scrubSensitive } from './lead-details.js'
 
 export const HAZECEO_EVENTS_URL = 'https://www.hazeceo.com/api/events/inbound'
 export const HAZECEO_TIMEOUT_MS = 3000
@@ -36,14 +37,35 @@ export function hazeceoData(fields = {}) {
     if (v == null) continue
     const line = oneLine(v)
     // Free text: drop anything shaped like a card number (13-19 digits).
-    const s = (k === 'message' ? line.replace(CARD_LIKE, '[number removed]') : line).slice(0, max)
+    const s = (k === 'message' ? scrubSensitive(line.replace(CARD_LIKE, '[number removed]')) : line).slice(0, max)
     if (s) data[k] = s
   }
+  // Optional detail blocks (lead-details contract), each re-sanitized here so
+  // no caller can forward an unchecked object.
+  const source = sanitizeSource(fields.source)
+  if (source) data.source = source
+  const request = buildRequest(fields.request)
+  if (request) data.request = request
+  const subscription = sanitizeSubscription(fields.subscription)
+  if (subscription) data.subscription = subscription
   return data
 }
 
+// HAZECEO accepts up to 16 KB of `data`. Character caps don't bound UTF-8
+// bytes, so if the body is still too big the optional blocks are dropped,
+// least important first; the core lead fields always go.
+export const HAZECEO_MAX_BODY_BYTES = 15 * 1024
+const byteLength = (s) => new TextEncoder().encode(s).length
+
 export function buildHazeceoBody(event, id, fields) {
-  return JSON.stringify({ id, event, data: hazeceoData(fields) })
+  const data = hazeceoData(fields)
+  let body = JSON.stringify({ id, event, data })
+  for (const drop of [() => { if (data.request) delete data.request.fields }, () => { delete data.request }, () => { delete data.source }, () => { delete data.subscription }, () => { if (data.message) data.message = data.message.slice(0, 300) }]) {
+    if (byteLength(body) <= HAZECEO_MAX_BODY_BYTES) break
+    drop()
+    body = JSON.stringify({ id, event, data })
+  }
+  return body
 }
 
 // event: 'new_lead' | 'new_customer'. Returns 'skipped' | 'sent' | 'failed'.
@@ -138,6 +160,6 @@ export function __resetChatLeadBrakeForTests() {
 export async function forwardChatLead(leadId, fields, ip, opts = {}) {
   if (!leadId || !isPlausibleEmail(fields?.email) || isInternalEmail(fields.email)) return 'skipped'
   if (!chatLeadForwardAllowed(ip, opts.now ? opts.now() : Date.now())) return 'limited'
-  const { name, email, phone, company, message, page } = fields
-  return sendToHazeceo('new_lead', hazeceoEventId('chat-lead', leadId), { name, email, phone, company, message, page }, opts)
+  const { name, email, phone, company, message, page, source, request } = fields
+  return sendToHazeceo('new_lead', hazeceoEventId('chat-lead', leadId), { name, email, phone, company, message, page, source, request }, opts)
 }

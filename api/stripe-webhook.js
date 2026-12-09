@@ -7,6 +7,7 @@ import { getStripe, getWebhookSecret } from './_lib/stripe.js'
 import { emitNotification } from './_lib/notifications.js'
 import { awardCommissionIfReferred } from './_lib/affiliate-commissions.js'
 import { hazeceoEventId, sendToHazeceo } from './_lib/hazeceo.js'
+import { oneTimePurchase, subscriptionFromStripe } from './_lib/lead-details.js'
 
 export const config = { api: { bodyParser: false } }
 
@@ -56,9 +57,19 @@ export default async function handler(req, res) {
   // A paid purchase → HAZECEO "new_customer" (live-mode events only, never test
   // payments). The event id is the Stripe object id, so a redelivery is a
   // duplicate HAZECEO ignores. Never throws.
-  const toHazeceo = (id, c, message) => event.livemode
-    ? sendToHazeceo('new_customer', id, { name: c?.name, email: c?.email, phone: c?.phone, company: c?.company, message, page: 'https://www.hazetechsolutions.com/' })
+  // `subscription` is built from the event object only (no extra Stripe calls).
+  const toHazeceo = (id, c, message, subscription) => event.livemode
+    ? sendToHazeceo('new_customer', id, { name: c?.name, email: c?.email, phone: c?.phone, company: c?.company, message, page: 'https://www.hazetechsolutions.com/', subscription })
     : null
+  // Our own catalog names for the bought plan(s): a database read, not Stripe.
+  const planLabel = async (planIds) => {
+    const ids = String(planIds || '').split('+').map((s) => s.trim()).filter(Boolean).slice(0, 10)
+    if (!event.livemode || !ids.length) return ''
+    try {
+      const { data } = await sb.from('subscription_plans').select('name, products:product_id(name)').in('id', ids)
+      return (data || []).map((p) => [p.products?.name, p.name].filter(Boolean).join(' – ')).filter(Boolean).join(', ')
+    } catch { return '' }
+  }
   try {
     switch (event.type) {
       case 'checkout.session.completed': {
@@ -94,7 +105,8 @@ export default async function handler(req, res) {
             // Only once the subscription is saved and actually paid: an async
             // payment method completes checkout unpaid, and a free trial pays nothing.
             if (!subErr && session.payment_status === 'paid') await toHazeceo(hazeceoEventId('hts-sub', sub.id), subClient,
-              `Started a subscription${sub.items.data[0]?.price?.nickname ? `: ${sub.items.data[0].price.nickname}` : ''}`)
+              `Started a subscription${sub.items.data[0]?.price?.nickname ? `: ${sub.items.data[0].price.nickname}` : ''}`,
+              subscriptionFromStripe(sub, { plan: await planLabel(session.metadata?.subscription_plan_id || session.metadata?.subscription_plan_ids) }))
             // Affiliate commission on first subscription (idempotent; never throws).
             const firstAmount = sub.items.data[0]?.price?.unit_amount ?? null
             if (firstAmount > 0) {
@@ -113,7 +125,11 @@ export default async function handler(req, res) {
         if (session.mode === 'payment' && session.payment_status === 'paid' && clientId) {
           const { data: buyer } = await sb.from('clients').select('id, name, email, phone, company').eq('id', clientId).maybeSingle()
           await toHazeceo(hazeceoEventId('hts-checkout', session.id), buyer,
-            `One-time purchase${session.amount_total != null ? `: $${(session.amount_total / 100).toFixed(2)}` : ''}`)
+            `One-time purchase${session.amount_total != null ? `: $${(session.amount_total / 100).toFixed(2)}` : ''}`,
+            oneTimePurchase({
+              amountCents: session.amount_total, currency: session.currency, paidAt: event.created,
+              product: await planLabel(session.metadata?.subscription_plan_id || session.metadata?.subscription_plan_ids),
+            }))
         }
         break
       }
@@ -159,7 +175,12 @@ export default async function handler(req, res) {
             amount: inv.amount_paid != null ? (inv.amount_paid / 100).toFixed(2) : undefined,
           })
           await toHazeceo(hazeceoEventId('hts-invoice', inv.id), payer,
-            `Paid an invoice${inv.amount_paid != null ? `: $${(inv.amount_paid / 100).toFixed(2)}` : ''}`)
+            `Paid an invoice${inv.amount_paid != null ? `: $${(inv.amount_paid / 100).toFixed(2)}` : ''}`,
+            oneTimePurchase({
+              amountCents: inv.amount_paid, currency: inv.currency,
+              paidAt: inv.status_transitions?.paid_at ?? inv.created,
+              product: inv.lines?.data?.[0]?.description || inv.description || 'Invoice',
+            }))
           // Affiliate commission on first paid invoice (idempotent; never throws).
           if (payer?.id && inv.amount_paid > 0) {
             await awardCommissionIfReferred(sb, {

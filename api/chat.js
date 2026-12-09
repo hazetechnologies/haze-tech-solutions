@@ -3,6 +3,7 @@ import { trackedOpenAi } from './_lib/tracked-openai.js'
 import { clientIp, checkRateLimits } from './_lib/rate-limit.js'
 import { handleChatPost } from './_lib/chat-core.js'
 import { forwardChatLead, isInternalEmail } from './_lib/hazeceo.js'
+import { sourceFromRequest } from './_lib/lead-details.js'
 
 export default async function handler(req, res) {
   // GET — public, display-safe chatbot config for the widget (greeting, avatar,
@@ -110,7 +111,11 @@ export default async function handler(req, res) {
       }
       return data
     },
-    forwardLead: (leadId, fields, ip) => forwardChatLead(leadId, fields, ip),
+    forwardLead: (leadId, fields, ip) => forwardChatLead(leadId, {
+      ...fields,
+      source: sourceFromRequest(req),
+      request: { form: 'chat', summary: 'Left their email in the website chat' },
+    }, ip),
     isInternalEmail,
     // Conversations analytics (best-effort): stateless chat, so persist only the
     // newest user turn + this reply. Never blocks the response.
