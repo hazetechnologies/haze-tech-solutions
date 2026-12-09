@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import { trackedOpenAi } from './_lib/tracked-openai.js'
 import { clientIp, checkRateLimits } from './_lib/rate-limit.js'
 import { handleChatPost } from './_lib/chat-core.js'
+import { forwardChatLead } from './_lib/hazeceo.js'
 
 export default async function handler(req, res) {
   // GET — public, display-safe chatbot config for the widget (greeting, avatar,
@@ -95,6 +96,20 @@ export default async function handler(req, res) {
       })
       if (!r.ok) console.error(`Trigger ${trigger.name} answered ${r.status}`)
     },
+    // Chat lead (api/_lib/chat-core.js captureChatLead decides when). Stored
+    // with auto_replied_at set so the email auto-responder cron never emails an
+    // address someone merely typed into a public chat.
+    saveLead: async ({ name, email, message }) => {
+      const { data, error } = await sb.from('leads')
+        .insert({ name, email, message, source: 'chatbot', auto_replied_at: new Date().toISOString() })
+        .select('id').single()
+      if (error) {
+        console.error('chat lead insert failed:', error.code || 'unknown')
+        return null
+      }
+      return data
+    },
+    forwardLead: (leadId, fields, ip) => forwardChatLead(leadId, fields, ip),
     // Conversations analytics (best-effort): stateless chat, so persist only the
     // newest user turn + this reply. Never blocks the response.
     logExchange: (sessionId, lastUser, reply) => {
