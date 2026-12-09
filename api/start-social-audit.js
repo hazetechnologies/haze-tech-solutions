@@ -2,6 +2,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { sendLeadConfirmation } from './_lib/lead-confirm.js'
 import { hazeceoEventId, sendToHazeceo } from './_lib/hazeceo.js'
+import { sourceFromRequest } from './_lib/lead-details.js'
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -87,6 +88,16 @@ export default async function handler(req, res) {
           await sendToHazeceo('new_lead', hazeceoEventId('hts-lead', insertedLead.id), {
             name: inputs.name, email: inputEmail, company: inputs.business_name,
             message: 'Free social media audit', page: 'https://www.hazetechsolutions.com/free-social-audit',
+            source: sourceFromRequest(req),
+            request: {
+              form: 'audit',
+              summary: 'Free social media audit',
+              fields: {
+                instagram: platforms.instagram?.self, youtube: platforms.youtube?.self,
+                audience: inputs.audience, goal: inputs.goal, challenge: inputs.challenge,
+                referral_code: refRaw || undefined,
+              },
+            },
           })
         }
       }

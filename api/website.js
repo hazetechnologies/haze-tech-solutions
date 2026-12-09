@@ -37,6 +37,7 @@ import { isValidTemplateId } from '../src/lib/websiteTemplates.js'
 // server's copy from here, never what the browser sent.
 import { validateSmsOptIn, CONSENT_TEXT, CONSENT_VERSION } from '../src/lib/smsProgram.js'
 import { hazeceoEventId, sendToHazeceo } from './_lib/hazeceo.js'
+import { checkoutRequest, sourceFromRequest } from './_lib/lead-details.js'
 import { createHash } from 'node:crypto'
 
 const EDGE_FN = process.env.SUPABASE_EDGE_FUNCTION_URL
@@ -145,6 +146,8 @@ async function smsOptIn(req, res) {
   await sendToHazeceo('new_lead', hzSmsId, {
     lead_id: hzSmsId, name: v.value.name, phone: v.value.phone, message: 'Signed up for text messages',
     page: 'https://www.hazetechsolutions.com/',
+    source: sourceFromRequest(req),
+    request: { form: 'sms_signup', summary: 'Signed up for text messages' },
   })
   return res.status(200).json({ ok: true })
 }
@@ -372,6 +375,14 @@ async function affiliateSubmitLead(req, res) {
     name, email, company: row.business_name,
     message: [`Referred by affiliate ${aff.name || ''}`.trim(), row.service_interest, row.message].filter(Boolean).join(' | '),
     page: 'https://www.hazetechsolutions.com/affiliate',
+    // Entered by the affiliate in their portal: the browser's cookie is the
+    // affiliate's own visit, not the prospect's, so the source is fixed.
+    source: { utm_source: 'affiliate', utm_medium: 'referral' },
+    request: {
+      form: 'affiliate_referral',
+      summary: `${row.service_interest || 'Referral'} referred by affiliate ${aff.name || ''}`.trim(),
+      fields: { service: row.service_interest, referred_by: aff.name },
+    },
   })
   return res.status(200).json({ ok: true, lead: { id: lead.id } })
 }
@@ -2407,6 +2418,8 @@ async function publicCheckout(req, res) {
   await sendToHazeceo('new_lead', hazeceoEventId('hts-client', client.id), {
     name: client.name, email: client.email, phone, company,
     message: 'Created an account at checkout', page: `${siteUrl()}/pricing`,
+    source: sourceFromRequest(req),
+    request: checkoutRequest([plan], { referralCode: refRaw || undefined }),
   })
   return res.status(200).json({ ...result, client_id: client.id })
 }
@@ -2678,6 +2691,8 @@ async function publicCartCheckout(req, res) {
   await sendToHazeceo('new_lead', hazeceoEventId('hts-client', client.id), {
     name: client.name, email: client.email, phone, company,
     message: 'Created an account at checkout', page: `${siteUrl()}/cart`,
+    source: sourceFromRequest(req),
+    request: checkoutRequest(plans, { referralCode: refRaw || undefined }),
   })
   return res.status(200).json({ ...result, client_id: client.id })
 }
