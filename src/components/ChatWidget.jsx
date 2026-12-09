@@ -70,7 +70,7 @@ function ChatWidgetInner() {
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: apiMsgs, sessionId }),
+        body: JSON.stringify({ messages: apiMsgs, sessionId, page: window.location.pathname }),
       })
       const data = await res.json().catch(() => ({}))
       // 429/503 answers carry a friendly `reply` too (api/_lib/chat-core.js).
