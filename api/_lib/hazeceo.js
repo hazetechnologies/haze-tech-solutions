@@ -26,13 +26,17 @@ export function hazeceoEventId(prefix, recordId) {
 // Control characters and line breaks become single spaces.
 const oneLine = (v) => [...String(v)].map((c) => (c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127 ? ' ' : c)).join('').replace(/\s+/g, ' ').trim()
 
+const CARD_LIKE = /\b\d(?:[ -]?\d){12,18}\b/g
+
 // Only the whitelisted fields, trimmed, single-line, capped; empty ones dropped.
 export function hazeceoData(fields = {}) {
   const data = {}
   for (const [k, max] of Object.entries(FIELD_LIMITS)) {
     const v = fields[k]
     if (v == null) continue
-    const s = oneLine(v).slice(0, max)
+    const line = oneLine(v)
+    // Free text: drop anything shaped like a card number (13-19 digits).
+    const s = (k === 'message' ? line.replace(CARD_LIKE, '[number removed]') : line).slice(0, max)
     if (s) data[k] = s
   }
   return data

@@ -29,6 +29,7 @@ Deno.test('payload carries only the whitelisted fields, single-line and capped',
   assertEquals('password' in body.data, false)
   assertEquals('ip' in body.data, false)
   assertEquals(hazeceoData({ phone: null }), {})
+  assertEquals(hazeceoData({ message: 'card 4242 4242 4242 4242 ok' }).message, 'card [number removed] ok')
 })
 
 Deno.test('event id helper', () => {
