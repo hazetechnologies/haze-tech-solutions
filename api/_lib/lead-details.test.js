@@ -1,8 +1,9 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts'
 import {
   SOURCE_COOKIE, buildFirstTouch, buildRequest, checkoutRequest, leadFormRequest, oneTimePurchase,
-  sanitizeSource, sanitizeSubscription, sourceFromCookieHeader, subscriptionFromStripe,
+  hasGpcSignal, sanitizeSource, sanitizeSubscription, sourceFromCookieHeader, sourceFromRequest, subscriptionFromStripe,
 } from './lead-details.js'
+import { captureFirstTouch } from '../../src/lib/firstTouch.js'
 import { forwardChatLead, sendToHazeceo, __resetChatLeadBrakeForTests } from './hazeceo.js'
 
 const NOW = Date.UTC(2026, 11, 8, 14, 3, 0)
@@ -140,6 +141,54 @@ Deno.test('body stays under the 16 KB limit even with multibyte junk', async () 
   const bytes = new TextEncoder().encode(JSON.stringify(sent[0])).length
   assertEquals(bytes <= 15 * 1024, true, String(bytes))
   assertEquals(sent[0].data.email, 'a@acme.co')
+})
+
+Deno.test('GPC server path: Sec-GPC: 1 means the cookie is not read and no source is sent', async () => {
+  const cookie = cookieFor({ utm_source: 'google', first_seen: '2026-12-01T00:00:00Z' })
+  assertEquals(sourceFromRequest({ headers: { cookie } }), { utm_source: 'google', first_seen: '2026-12-01T00:00:00.000Z' })
+  assertEquals(sourceFromRequest({ headers: { cookie, 'sec-gpc': '1' } }), null)
+  assertEquals(sourceFromRequest({ headers: { cookie, 'sec-gpc': ['1'] } }), null)
+  assertEquals(hasGpcSignal({ headers: { 'sec-gpc': '0' } }), false)
+  assertEquals(hasGpcSignal({}), false)
+  const { sent, opts } = capture()
+  await sendToHazeceo('new_lead', 'hts-lead-gpc', { email: 'a@acme.co', source: sourceFromRequest({ headers: { cookie, 'sec-gpc': '1' } }), request: { form: 'contact' } }, opts)
+  assertEquals(sent[0].data, { email: 'a@acme.co', request: { form: 'contact' } })
+})
+
+function fakeBrowser({ gpc, cookie = '' } = {}) {
+  const writes = []
+  const doc = { referrer: 'https://www.google.com/', get cookie() { return cookie }, set cookie(v) { writes.push(v) } }
+  const win = { location: { href: 'https://www.hazetechsolutions.com/?utm_source=google', protocol: 'https:' } }
+  return { writes, env: { doc, win, nav: gpc === undefined ? {} : { globalPrivacyControl: gpc } } }
+}
+
+Deno.test('GPC browser path: no cookie is set, an existing one is deleted', () => {
+  const off = fakeBrowser({ gpc: true })
+  captureFirstTouch(off.env)
+  assertEquals(off.writes, [])
+  const existing = fakeBrowser({ gpc: true, cookie: `x=1; ${SOURCE_COOKIE}=abc` })
+  captureFirstTouch(existing.env)
+  assertEquals(existing.writes, [`${SOURCE_COOKIE}=; Max-Age=0; Path=/; SameSite=Lax; Secure`])
+  const on = fakeBrowser({})
+  captureFirstTouch(on.env)
+  assertEquals(on.writes.length, 1)
+  assertEquals(on.writes[0].startsWith(`${SOURCE_COOKIE}=`), true)
+  const kept = fakeBrowser({ gpc: false, cookie: `${SOURCE_COOKIE}=abc` })
+  captureFirstTouch(kept.env)
+  assertEquals(kept.writes, []) // never overwritten
+})
+
+Deno.test('cookie holds only the contract fields and no visitor id', () => {
+  const src = buildFirstTouch({
+    href: 'https://www.hazetechsolutions.com/audit/3f2c9a1e-5b7d-4c11-9a0e-2b6f8d4e1a90?utm_source=x&uid=123&email=a@b.co',
+    referrer: 'https://news.example.org/a?id=99', now: NOW,
+  })
+  assertEquals(Object.keys(src).sort(), ['first_seen', 'landing_page', 'referrer', 'utm_source'])
+  assertEquals(src.landing_page, '/audit/:id?utm_source=x')
+  assertEquals(buildFirstTouch({ href: 'https://www.hazetechsolutions.com/sign/aB3dE5fG7hJ9kL1mN3pQ', now: NOW }).landing_page, '/sign/:id')
+  assertEquals(buildFirstTouch({ href: 'https://www.hazetechsolutions.com/blog/top-10-seo-tips-for-2026', now: NOW }).landing_page, '/blog/top-10-seo-tips-for-2026')
+  assertEquals(buildFirstTouch({ href: 'https://www.hazetechsolutions.com/r/ABC1234', now: NOW }).landing_page, '/r/ABC1234')
+  assertEquals(sanitizeSource({ landing_page: '/u/someone%40acme.co' }).landing_page, '/u/:id')
 })
 
 Deno.test('chat lead forward carries source and request', async () => {
