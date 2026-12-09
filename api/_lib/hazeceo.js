@@ -87,11 +87,13 @@ export async function sendToHazeceo(event, id, fields, opts = {}) {
 const PLAUSIBLE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 export const isPlausibleEmail = (v) => typeof v === 'string' && v.length <= 200 && PLAUSIBLE_EMAIL.test(v.trim())
 
-// Our own staff/test addresses are not leads (same rule as the sibling sites).
+// Our own staff addresses (same rule as the sibling sites) and the reserved
+// test domains (RFC 2606 / 6761), which can never be a real person, are not leads.
+const RESERVED_TEST_DOMAIN = /(^|\.)(example\.(com|net|org)|[^.]+\.(test|example|invalid|localhost))$/
 export function isInternalEmail(email) {
   if (!email) return false
-  const domain = String(email).trim().toLowerCase().split('@')[1] ?? ''
-  return domain === 'hazetechsolutions.com'
+  const domain = (String(email).trim().toLowerCase().split('@')[1] ?? '').replace(/\.$/, '')
+  return domain === 'hazetechsolutions.com' || domain.endsWith('.hazetechsolutions.com') || RESERVED_TEST_DOMAIN.test(domain)
 }
 
 // A brake on the PUBLIC chat endpoint, which anybody can script with fresh

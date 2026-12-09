@@ -72,9 +72,9 @@ Deno.test('forwardChatLead: id chat-lead-<row>, only whitelisted fields, staff s
   __resetChatLeadBrakeForTests()
   const sent = []
   const opts = { env: ENV, fetch: async (_u, init) => { sent.push(JSON.parse(init.body)); return new Response('{}', { status: 200 }) } }
-  const fields = { email: 'v@example.com', phone: '555-201-3344', message: 'Left their details in the website chat', page: 'https://www.hazetechsolutions.com/', ip: '1.2.3.4', sessionId: 's' }
+  const fields = { email: 'v@acme.co', phone: '555-201-3344', message: 'Left their details in the website chat', page: 'https://www.hazetechsolutions.com/', ip: '1.2.3.4', sessionId: 's' }
   assertEquals(await forwardChatLead('row-1', fields, '198.51.100.7', opts), 'sent')
-  assertEquals(sent[0], { id: 'chat-lead-row-1', event: 'new_lead', data: { email: 'v@example.com', phone: '555-201-3344', message: 'Left their details in the website chat', page: 'https://www.hazetechsolutions.com/' } })
+  assertEquals(sent[0], { id: 'chat-lead-row-1', event: 'new_lead', data: { email: 'v@acme.co', phone: '555-201-3344', message: 'Left their details in the website chat', page: 'https://www.hazetechsolutions.com/' } })
 
   assertEquals(await forwardChatLead('row-2', { ...fields, email: 'Owner@HazeTechSolutions.com' }, '198.51.100.7', opts), 'skipped')
   assertEquals(await forwardChatLead('row-3', { ...fields, email: 'not-an-email' }, '198.51.100.7', opts), 'skipped')
@@ -85,7 +85,10 @@ Deno.test('forwardChatLead: id chat-lead-<row>, only whitelisted fields, staff s
   assertEquals(await forwardChatLead('row-6', fields, '198.51.100.7', opts), 'limited')
   assertEquals(sent.length, 3)
   assertEquals(isInternalEmail('a@hazetechsolutions.com'), true)
-  assertEquals(isInternalEmail('a@example.com'), false)
+  assertEquals(isInternalEmail('a@example.com'), true)
+  assertEquals(isInternalEmail('a@qa.test'), true)
+  assertEquals(isInternalEmail('a@acme.co'), false)
+  assertEquals(isInternalEmail('a@notexample.com'), false)
   assertEquals(isPlausibleEmail('a@b.co'), true)
   __resetChatLeadBrakeForTests()
 })

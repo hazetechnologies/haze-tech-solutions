@@ -2,10 +2,10 @@
 // [TRIGGER:name] text in the model's reply fired an admin-configured webhook.
 import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts'
 import {
-  ACTION_TOOL_NAME, CHAT_LIMITS, MAX_HISTORY_CHARS, MAX_MESSAGE_CHARS,
-  findContact, handleChatPost, parseActionCall, sanitizeChatRequest,
+  ACTION_LIMITS, ACTION_TOOL_NAME, CHAT_LIMITS, LEAD_LIMITS, MAX_HISTORY_CHARS, MAX_LIMIT_WINDOW_SEC, MAX_MESSAGE_CHARS,
+  chatLeadPage, findContact, handleChatPost, parseActionCall, sanitizeChatRequest,
 } from './chat-core.js'
-import { __resetChatLeadBrakeForTests, forwardChatLead } from './hazeceo.js'
+import { __resetChatLeadBrakeForTests, forwardChatLead, isInternalEmail } from './hazeceo.js'
 
 const SESSION = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
 const BOOK = { name: 'book_call', webhook_url: 'https://n8n.example.com/webhook/book', trigger_phrases: ['book a call'] }
@@ -179,22 +179,42 @@ function leadWorld({ saveFails = false, ...opts } = {}) {
     env: FAKE_ENV,
     fetch: async (_u, init) => { w.state.order.push('send'); w.state.sent.push(JSON.parse(init.body)); return new Response('{}', { status: 200 }) },
   })
+  w.deps.isInternalEmail = isInternalEmail
   return w
 }
+
+Deno.test('every durable window fits api_rate_limit_hit (max 7 days), or the RPC errors and nothing is captured', () => {
+  for (const l of [...Object.values(CHAT_LIMITS), ...Object.values(ACTION_LIMITS), ...Object.values(LEAD_LIMITS)]) {
+    assert(l.windowSec >= 1 && l.windowSec <= MAX_LIMIT_WINDOW_SEC, `${l.bucket} window ${l.windowSec}`)
+  }
+})
+
+Deno.test('chat lead page: our own path from the widget, anything else falls back to /', async () => {
+  assertEquals(chatLeadPage('/pricing'), 'https://www.hazetechsolutions.com/pricing')
+  assertEquals(chatLeadPage('//evil.example/x'), 'https://www.hazetechsolutions.com/')
+  assertEquals(chatLeadPage('https://evil.example/'), 'https://www.hazetechsolutions.com/')
+  assertEquals(chatLeadPage('/a b'), 'https://www.hazetechsolutions.com/')
+  assertEquals(chatLeadPage(undefined), 'https://www.hazetechsolutions.com/')
+  __resetChatLeadBrakeForTests()
+  const { state, deps } = leadWorld()
+  await ask(deps, 'dana@acme.co', { page: '/services/ai-automation' })
+  assertEquals(state.sent[0].data.page, 'https://www.hazetechsolutions.com/services/ai-automation')
+  __resetChatLeadBrakeForTests()
+})
 
 Deno.test('chat lead: stored, then sent once as new_lead chat-lead-<row id> with only the allowed fields', async () => {
   __resetChatLeadBrakeForTests()
   const { state, deps } = leadWorld()
-  const r = await ask(deps, 'Sure, I am Dana, reach me at dana@example.com or (555) 201-3344')
+  const r = await ask(deps, 'Sure, I am Dana, reach me at dana@acme.co or (555) 201-3344')
   assertEquals(r.status, 200)
   assertEquals(state.order, ['save', 'send'])
-  assertEquals(state.saved[0].email, 'dana@example.com')
+  assertEquals(state.saved[0].email, 'dana@acme.co')
   assertEquals(state.sent, [{
     id: 'chat-lead-lead-1', event: 'new_lead',
-    data: { email: 'dana@example.com', phone: '(555) 201-3344', message: 'Left their details in the website chat', page: 'https://www.hazetechsolutions.com/' },
+    data: { email: 'dana@acme.co', phone: '(555) 201-3344', message: 'Left their details in the website chat', page: 'https://www.hazetechsolutions.com/' },
   }])
   // A later turn in the same conversation (or a retry) is not a second lead.
-  await ask(deps, 'my email again: dana@example.com')
+  await ask(deps, 'my email again: dana@acme.co')
   assertEquals(state.saved.length, 1)
   assertEquals(state.sent.length, 1)
   __resetChatLeadBrakeForTests()
@@ -203,18 +223,23 @@ Deno.test('chat lead: stored, then sent once as new_lead chat-lead-<row id> with
 Deno.test('chat lead: nothing is sent when the lead could not be stored', async () => {
   __resetChatLeadBrakeForTests()
   const { state, deps } = leadWorld({ saveFails: true })
-  const r = await ask(deps, 'email me at dana@example.com')
+  const r = await ask(deps, 'email me at dana@acme.co')
   assertEquals(r.status, 200)
   assertEquals(state.order, ['save'])
   assertEquals(state.sent.length, 0)
 })
 
-Deno.test('chat lead: staff address is stored but not forwarded; no email means no lead', async () => {
+Deno.test('chat lead: staff and reserved test addresses are neither stored nor sent; no email means no lead', async () => {
   __resetChatLeadBrakeForTests()
   const { state, deps } = leadWorld()
   await ask(deps, 'testing from ops@hazetechsolutions.com')
-  assertEquals(state.saved.length, 1)
+  await ask(deps, 'try test@example.com')
+  assertEquals(state.saved.length, 0)
   assertEquals(state.sent.length, 0)
+  // ...and they do not use up the conversation's one lead.
+  await ask(deps, 'real one: dana@acme.co')
+  assertEquals(state.saved.length, 1)
+  assertEquals(state.sent.length, 1)
   const other = leadWorld()
   await ask(other.deps, 'call me at 555 201 3344 tomorrow')
   assertEquals(other.state.saved.length, 0)
@@ -226,13 +251,13 @@ Deno.test('chat lead: limiter down or lead capture switched off stores and sends
   const down = leadWorld()
   const chatOnly = down.deps.checkLimits
   down.deps.checkLimits = async (limits) => (limits[0].bucket.startsWith('chat-lead:') ? { outcome: 'error', bucket: limits[0].bucket } : chatOnly(limits))
-  const r = await ask(down.deps, 'dana@example.com')
+  const r = await ask(down.deps, 'dana@acme.co')
   assertEquals(r.status, 200) // the visitor still gets a reply
   assertEquals(down.state.saved.length, 0)
   assertEquals(down.state.sent.length, 0)
   const off = leadWorld()
   off.deps.loadConfig = async () => ({ settings: { openai_api_key: 'sk-test', chatbot_lead_capture: 'false' }, triggers: [] })
-  await ask(off.deps, 'dana@example.com')
+  await ask(off.deps, 'dana@acme.co')
   assertEquals(off.state.saved.length, 0)
 })
 
@@ -240,7 +265,7 @@ Deno.test('chat lead: the in-memory brake blocks the 4th forward from one IP (fr
   __resetChatLeadBrakeForTests()
   const { state, deps } = leadWorld()
   for (let i = 0; i < 4; i++) {
-    await handleChatPost({ body: { messages: [{ role: 'user', content: `v${i}@example.com` }], sessionId: `aaaaaaaa-bbbb-4ccc-8ddd-00000000000${i}` }, ip: '198.51.100.50', deps })
+    await handleChatPost({ body: { messages: [{ role: 'user', content: `v${i}@acme.co` }], sessionId: `aaaaaaaa-bbbb-4ccc-8ddd-00000000000${i}` }, ip: '198.51.100.50', deps })
   }
   assertEquals(state.saved.length, 4)
   assertEquals(state.sent.length, 3)

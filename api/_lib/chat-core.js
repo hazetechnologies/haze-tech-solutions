@@ -30,9 +30,11 @@ export const ACTION_LIMITS = {
 
 // Chat lead capture (durable, in the same limiter): one lead per conversation,
 // and a cap per IP and site-wide so a script with fresh session ids cannot
-// flood the leads table.
+// flood the leads table. api_rate_limit_hit() refuses windows over 7 days
+// (604800 s), so the per-conversation claim uses exactly that.
+export const MAX_LIMIT_WINDOW_SEC = 604800
 export const LEAD_LIMITS = {
-  perSession: { bucket: 'chat-lead:session', limit: 1, windowSec: 30 * 86400 },
+  perSession: { bucket: 'chat-lead:session', limit: 1, windowSec: MAX_LIMIT_WINDOW_SEC },
   perIp: { bucket: 'chat-lead:ip:1d', limit: 5, windowSec: 86400 },
   global: { bucket: 'chat-lead:global:1d', limit: 200, windowSec: 86400 },
 }
@@ -154,6 +156,14 @@ const EMAIL_IN_TEXT = /[A-Z0-9._%+-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)*\.[A-Z]{2,}/i
 // of a longer digit run, so card-like numbers are never taken as a phone.
 const PHONE_IN_TEXT = /(?<![\d+])(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)/
 
+// The page the widget was open on, as a URL on our own site. The widget sends
+// only a path; anything else (another host, odd characters) falls back to /.
+export function chatLeadPage(path) {
+  const p = typeof path === 'string' ? path.trim() : ''
+  if (!/^\/(?!\/)[A-Za-z0-9/_\-.~%]{0,199}$/.test(p)) return CHAT_LEAD_PAGE
+  return `https://www.hazetechsolutions.com${p}`
+}
+
 /** The first email and phone the visitor typed in one message (or null). */
 export function findContact(text) {
   const s = String(text || '')
@@ -172,12 +182,15 @@ export function findContact(text) {
  *   deps.checkLimits(limits[]) -> { outcome }
  *   deps.saveLead({ name, email, message }) -> { id } | null
  *   deps.forwardLead(leadId, fields, ip) -> Promise<string>
+ *   deps.isInternalEmail(email) -> boolean (optional; staff/test addresses)
  * @returns {Promise<'none'|'seen'|'limited'|'save_failed'|string>} forward outcome when saved
  */
-export async function captureChatLead({ text, sessionId, ip, deps }) {
+export async function captureChatLead({ text, sessionId, ip, page, deps }) {
   if (!sessionId || !deps.saveLead || !deps.forwardLead) return 'none'
   const { email, phone } = findContact(text)
   if (!email) return 'none'
+  // Staff / reserved test addresses are neither stored nor forwarded.
+  if (deps.isInternalEmail?.(email)) return 'internal'
   const claim = await deps.checkLimits([
     { ...LEAD_LIMITS.perSession, subject: sessionId },
     { ...LEAD_LIMITS.perIp, subject: ip },
@@ -190,7 +203,7 @@ export async function captureChatLead({ text, sessionId, ip, deps }) {
   } catch { saved = null }
   if (!saved?.id) return 'save_failed'
   try {
-    return await deps.forwardLead(saved.id, { email, phone, message: CHAT_LEAD_NOTE, page: CHAT_LEAD_PAGE }, ip)
+    return await deps.forwardLead(saved.id, { email, phone, message: CHAT_LEAD_NOTE, page: chatLeadPage(page) }, ip)
   } catch {
     return 'failed'
   }
@@ -268,7 +281,7 @@ export async function handleChatPost({ body, ip, deps }) {
   // missing key or a model outage does not lose a visitor's details.
   if (settings.chatbot_lead_capture !== 'false') {
     try {
-      await captureChatLead({ text: messages[messages.length - 1].content, sessionId, ip, deps })
+      await captureChatLead({ text: messages[messages.length - 1].content, sessionId, ip, page: body?.page, deps })
     } catch { /* best-effort; never blocks the reply */ }
   }
 
