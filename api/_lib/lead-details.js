@@ -45,6 +45,25 @@ function cleanUrl(v, max = MAX) {
   } catch { return '' }
 }
 
+// Record ids and tokens in a path (/audit/<uuid>, a sign or reset link) could
+// identify the visitor, so any id-shaped segment becomes ":id": UUIDs, and
+// token-shaped segments (16+ characters that are digit-heavy or mixed-case
+// base64-like), all-digit ids and email addresses. Slugs like
+// /blog/top-10-seo-tips-for-2026 stay.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+function isIdSegment(seg) {
+  if (!seg) return false
+  if (UUID.test(seg) || /^\d{4,}$/.test(seg) || seg.includes('@')) return true
+  if (!/^[A-Za-z0-9_-]{16,}$/.test(seg)) return false
+  const digits = (seg.match(/\d/g) || []).length
+  return digits / seg.length >= 0.3 || (/[a-z]/.test(seg) && /[A-Z]/.test(seg) && digits > 0)
+}
+const idFreePath = (p) => p.split('/').map((seg) => {
+  let dec = seg
+  try { dec = decodeURIComponent(seg) } catch { /* keep raw */ }
+  return isIdSegment(dec) ? ':id' : seg
+}).join('/')
+
 // A same-site path; only the utm_* query parameters survive (a first visit can
 // be a reset or sign link whose query carries a token, or a click id value).
 function cleanPath(v, max = MAX) {
@@ -56,7 +75,7 @@ function cleanPath(v, max = MAX) {
     const keep = new URLSearchParams()
     for (const k of UTM_KEYS) { const p = u.searchParams.get(k); if (p) keep.set(k, p.slice(0, 100)) }
     const q = keep.toString()
-    return (u.pathname + (q ? `?${q}` : '')).slice(0, max)
+    return (idFreePath(u.pathname) + (q ? `?${q}` : '')).slice(0, max)
   } catch { return '' }
 }
 
@@ -113,7 +132,15 @@ export function sourceFromCookieHeader(header) {
   return null
 }
 
-export const sourceFromRequest = (req) => sourceFromCookieHeader(req?.headers?.cookie)
+/** True when the request carries the Global Privacy Control signal (`Sec-GPC: 1`). */
+export function hasGpcSignal(req) {
+  const v = req?.headers?.['sec-gpc']
+  return String(Array.isArray(v) ? v[0] : v ?? '').trim() === '1'
+}
+
+// Every send path reads the cookie through here, so a GPC opt-out means no
+// `source` block anywhere.
+export const sourceFromRequest = (req) => (hasGpcSignal(req) ? null : sourceFromCookieHeader(req?.headers?.cookie))
 
 // Field names that must never be forwarded, whatever their value.
 const SENSITIVE_KEY = /ssn|social_?security|birth|(^|_)dob(_|$)|passw|(^|_)pin(_|$)|card|cvv|cvc|bank|routing|account_?(no|num)|iban|credit_?score|fico|licen[cs]e|passport|id_?doc|tax_?id|(^|_)ein(_|$)/i
