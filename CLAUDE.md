@@ -37,6 +37,14 @@ Agency platform. Vite + React 19 + Supabase, deployed on Vercel.
   must run under a BARE `deno test` with no permission flags — a test that
   needs `--allow-read` breaks the documented invocation, so import what you
   need instead of reading it off disk.
+- One exception: `src/lib/sanitizeHtml.spec.mjs` runs under **Node**
+  (`node --test src/lib/sanitizeHtml.spec.mjs`), because DOMPurify needs jsdom
+  and jsdom reads env vars, which bare Deno refuses. Don't port it to
+  linkedom/happy-dom: under happy-dom DOMPurify reports "supported" yet lets
+  `<script>` through, so the test would pass while proving nothing.
+- **Stored or AI-generated HTML goes through `sanitizeBlogHtml`**
+  (`src/lib/sanitizeHtml.js`, DOMPurify) before any `dangerouslySetInnerHTML`
+  (F-0113).
 
 ## Who is an admin
 

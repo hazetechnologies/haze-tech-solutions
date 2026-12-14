@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { supabase } from '../lib/supabase'
+import { sanitizeBlogHtml } from '../lib/sanitizeHtml'
 import { ArrowLeft, Calendar, Clock } from 'lucide-react'
 
 export default function BlogPost() {
@@ -49,6 +50,7 @@ export default function BlogPost() {
   )
 
   const readTime = Math.max(1, Math.ceil((post.content || '').split(/\s+/).length / 200))
+  const safeContent = sanitizeBlogHtml(post.content)
 
   return (
     <div style={{ background: '#040D1A', minHeight: '100vh', fontFamily: "'Plus Jakarta Sans', sans-serif", color: '#E8F4FF' }}>
@@ -113,7 +115,8 @@ export default function BlogPost() {
         </h1>
 
         {/* Content */}
-        <div className="blog-content" dangerouslySetInnerHTML={{ __html: post.content }} />
+        {/* post.content is stored/AI/webhook HTML: always sanitized (F-0113). */}
+        <div className="blog-content" dangerouslySetInnerHTML={{ __html: safeContent }} />
 
         {/* Newsletter CTA */}
         <div style={{
