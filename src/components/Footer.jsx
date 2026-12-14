@@ -259,9 +259,17 @@ export default function Footer() {
 
         {/* Bottom row */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-muted">
-          <p>
-            © {new Date().getFullYear()} Haze Tech Solutions. All rights reserved.
-          </p>
+          <div className="text-center sm:text-left">
+            <p className="m-0">
+              © {new Date().getFullYear()} Haze Tech Solutions LLC. All rights reserved.
+            </p>
+            <p className="m-0 mt-1">
+              Haze Tech Solutions LLC, a registered Florida limited liability company
+            </p>
+            <address className="not-italic m-0 mt-1">
+              1688 Meridian Ave, Suite 600, Miami Beach, FL 33139, United States
+            </address>
+          </div>
           <nav aria-label="Legal" className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
             <a href="/privacy" className="text-muted hover:text-primary transition-colors duration-200">Privacy Policy</a>
             <a href="/sms-terms" className="text-muted hover:text-primary transition-colors duration-200">Text Message Terms</a>
