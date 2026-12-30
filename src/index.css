@@ -231,6 +231,33 @@ input:focus, textarea:focus, select:focus {
   .reel-dialog-text { grid-area: text; }
 }
 
+/* YouTube videos are wide, so the text goes under the picture. */
+.reel-dialog-wide {
+  width: min(100vw - 1.5rem, 60rem, (100dvh - 15rem) * 16 / 9);
+  min-width: min(100vw - 1.5rem, 26rem);
+}
+.reel-dialog-wide .reel-dialog-layout {
+  grid-template: 'bar' auto 'video' auto 'text' auto / minmax(0, 1fr);
+  gap: 1rem;
+  padding: 1rem;
+}
+.reel-dialog-wide .reel-dialog-video {
+  width: 100%;
+  height: auto;
+  /* YouTube does not support players lower than 200px. */
+  min-height: 200px;
+  aspect-ratio: 16 / 9;
+  border: 0;
+}
+@media (max-width: 767px) {
+  .reel-dialog-wide .reel-dialog-video {
+    width: calc(100% + 2rem);
+    max-width: none;
+    margin: 0 -1rem;
+    border-radius: 0;
+  }
+}
+
 /* ─── Less motion, when the visitor's device asks for it ──── */
 @media (prefers-reduced-motion: reduce) {
   html {
