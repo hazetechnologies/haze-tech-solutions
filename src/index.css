@@ -230,3 +230,13 @@ input:focus, textarea:focus, select:focus {
   .reel-dialog-bar { grid-area: bar; }
   .reel-dialog-text { grid-area: text; }
 }
+
+/* ─── Less motion, when the visitor's device asks for it ──── */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .btn-primary:hover {
+    transform: none;
+  }
+}

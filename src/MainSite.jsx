@@ -9,11 +9,11 @@ import LatestBlog from './components/LatestBlog'
 import Footer from './components/Footer'
 import ChatWidget from './components/ChatWidget'
 import { useHashScroll } from './lib/useHashScroll'
+import { SITE_TITLE } from './lib/siteTitle'
 
 export default function MainSite() {
   useHashScroll()
-  // Same title as index.html: other pages change it and the visitor can come back.
-  useEffect(() => { document.title = 'Haze Tech Solutions — Built to Scale. Wired to Win.' }, [])
+  useEffect(() => { document.title = SITE_TITLE }, [])
 
   return (
     <div className="min-h-screen bg-background text-text-main font-body">

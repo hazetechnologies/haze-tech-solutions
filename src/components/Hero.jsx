@@ -2,6 +2,7 @@ import { motion } from 'framer-motion'
 import { Link } from 'react-router-dom'
 import { ArrowRight, ChevronDown, Sparkles, Globe } from 'lucide-react'
 import { trackCta } from '../lib/telemetry'
+import { goToSection } from '../lib/goToSection'
 
 // Animation variants
 const containerVariants = {
@@ -23,10 +24,7 @@ const floatAnim = {
 }
 
 export default function Hero() {
-  const handleScroll = (href) => {
-    const el = document.querySelector(href)
-    if (el) el.scrollIntoView({ behavior: 'smooth' })
-  }
+  const handleScroll = (href) => goToSection(href)
 
   return (
     <section

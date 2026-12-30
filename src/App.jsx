@@ -53,11 +53,13 @@ import PortalBrandKit       from './pages/portal/PortalBrandKit'
 import PortalServices       from './pages/portal/PortalServices'
 import PortalSocial          from './pages/portal/PortalSocial'
 
+import { MotionConfig } from 'framer-motion'
 import * as Sentry from '@sentry/react'
 import SentryFallback from './components/SentryFallback'
 import useTelemetryIdentity from './hooks/useTelemetryIdentity'
 import useGaPageviews from './hooks/useGaPageviews'
 import useAffiliateRef from './hooks/useAffiliateRef'
+import useScrollReset from './hooks/useScrollReset'
 import AffiliateReferralLanding from './pages/affiliate/AffiliateReferralLanding'
 
 function TelemetryIdentityMount() {
@@ -77,14 +79,22 @@ function AffiliateRefMount() {
   return null
 }
 
+// Inside <BrowserRouter> — a link to another page opens it at the top.
+function ScrollResetMount() {
+  useScrollReset()
+  return null
+}
+
 export default function App() {
   return (
     <Sentry.ErrorBoundary fallback={({ resetError }) => <SentryFallback resetError={resetError} />}>
+      <MotionConfig reducedMotion="user">
       <AuthProvider>
         <TelemetryIdentityMount />
         <BrowserRouter>
           <GaPageviewMount />
           <AffiliateRefMount />
+          <ScrollResetMount />
           <Routes>
           {/* Public */}
           <Route path="/"       element={<MainSite />} />
@@ -158,6 +168,7 @@ export default function App() {
           </Routes>
         </BrowserRouter>
       </AuthProvider>
+      </MotionConfig>
     </Sentry.ErrorBoundary>
   )
 }

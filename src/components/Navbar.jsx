@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { motion, AnimatePresence, MotionConfig, useReducedMotion } from 'framer-motion'
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { Menu, X } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import logoIcon from '../assets/logo/haze-logo-icon.png'
@@ -46,7 +46,6 @@ export default function Navbar() {
   }
 
   return (
-    <MotionConfig reducedMotion="user">
     <motion.header
       className="fixed top-0 left-0 right-0 z-50 transition-all duration-300"
       style={{
@@ -170,8 +169,8 @@ export default function Navbar() {
                   transition={calm ? { duration: 0 } : { delay: i * 0.06 }}
                 >
                   <a
-                    href={link.isRoute ? link.href : undefined}
-                    onClick={(e) => { if (link.isRoute) e.preventDefault(); trackCta(`navbar-${link.label.toLowerCase()}`, 'navbar-mobile'); link.isRoute ? navigate(link.href) : handleNavClick(link.href); setMenuOpen(false) }}
+                    href={link.isRoute ? link.href : `/${link.href}`}
+                    onClick={(e) => { e.preventDefault(); trackCta(`navbar-${link.label.toLowerCase()}`, 'navbar-mobile'); link.isRoute ? navigate(link.href) : handleNavClick(link.href); setMenuOpen(false) }}
                     className="block w-full text-left py-3 px-2 text-text-main font-medium border-b border-white/5 last:border-0 bg-transparent cursor-pointer hover:text-primary transition-colors no-underline"
                     style={{ fontFamily: '"Plus Jakarta Sans", sans-serif', border: 'none', borderBottom: '1px solid rgba(255,255,255,0.05)' }}
                   >
@@ -210,6 +209,5 @@ export default function Navbar() {
         )}
       </AnimatePresence>
     </motion.header>
-    </MotionConfig>
   )
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { TrendingUp, Users, BarChart3, ArrowUpRight, Play } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { goToSection } from '../lib/goToSection'
 import ReelStrip from './ReelStrip'
 
 const SERVICE_META = {
@@ -253,10 +254,7 @@ export default function Portfolio() {
             Ready to become our next success story?
           </p>
           <motion.button
-            onClick={() => {
-              const el = document.querySelector('#contact')
-              if (el) el.scrollIntoView({ behavior: 'smooth' })
-            }}
+            onClick={() => goToSection('#contact')}
             className="btn-primary inline-flex items-center gap-2"
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.97 }}

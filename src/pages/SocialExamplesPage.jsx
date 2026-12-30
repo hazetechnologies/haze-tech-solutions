@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
 import Navbar from '../components/Navbar'
@@ -6,6 +6,7 @@ import Footer from '../components/Footer'
 import ReelCard from '../components/ReelCard'
 import ReelPlayer from '../components/ReelPlayer'
 import { REELS, REEL_BRANDS } from '../data/reels'
+import { SITE_TITLE } from '../lib/siteTitle'
 import { trackCta, trackEvent } from '../lib/telemetry'
 
 const ALL = 'All'
@@ -14,9 +15,10 @@ export default function SocialExamplesPage() {
   const [brand, setBrand] = useState(ALL)
   const [openSlug, setOpenSlug] = useState(null)
 
-  useLayoutEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }) }, [])
   useEffect(() => {
     document.title = 'Social Media Video Examples — Haze Tech Solutions'
+    // Several pages set no title of their own and would keep this one.
+    return () => { document.title = SITE_TITLE }
   }, [])
 
   const shown = brand === ALL ? REELS : REELS.filter((r) => r.brand === brand)
