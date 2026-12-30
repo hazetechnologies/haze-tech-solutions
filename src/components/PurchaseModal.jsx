@@ -125,14 +125,14 @@ export default function PurchaseModal({ product, plan, onClose }) {
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 12 }}>
+          <form onSubmit={handleSubmit} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
             {error && (
               <div style={styles.errorBanner}><AlertCircle size={14} /><span>{error}</span></div>
             )}
-            <Field label="Full name *" value={form.name} onChange={v => set('name', v)} placeholder="Jane Doe" autoComplete="name" />
+            <Field label="Full name *" value={form.name} onChange={v => set('name', v)} placeholder="Your full name" autoComplete="name" />
             <Field label="Email *" type="email" value={form.email} onChange={v => set('email', v)} placeholder="you@company.com" autoComplete="email" />
             <Field label="Password *" type="password" value={form.password} onChange={v => set('password', v)} placeholder="At least 8 characters" autoComplete="new-password" />
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
               <Field label="Company" value={form.company} onChange={v => set('company', v)} placeholder="Optional" autoComplete="organization" />
               <Field label="Phone" type="tel" value={form.phone} onChange={v => set('phone', v)} placeholder="Optional" autoComplete="tel" />
             </div>
@@ -171,10 +171,10 @@ const styles = {
   overlay: {
     position: 'fixed', inset: 0, zIndex: 1000,
     background: 'rgba(2,8,23,0.78)', backdropFilter: 'blur(6px)',
-    display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24,
+    display: 'flex', padding: 24, overflowY: 'auto',
   },
   modal: {
-    position: 'relative',
+    position: 'relative', margin: 'auto',
     background: '#0F172A', border: '1px solid rgba(0,207,255,0.18)',
     borderRadius: 16, padding: 28, width: '100%', maxWidth: 460,
     fontFamily: "'Plus Jakarta Sans', sans-serif",
@@ -197,7 +197,7 @@ const styles = {
   label: { fontSize: 11, fontWeight: 600, color: '#94A3B8', letterSpacing: '0.04em', textTransform: 'uppercase' },
   input: {
     background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(0,212,255,0.15)',
-    borderRadius: 9, padding: '10px 12px', color: '#F1F5F9',
+    borderRadius: 9, padding: '10px 12px', color: '#F1F5F9', width: '100%', boxSizing: 'border-box',
     fontSize: 13.5, outline: 'none', fontFamily: 'inherit',
   },
   disclaimer: {

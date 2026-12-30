@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight } from 'lucide-react'
+import { ArrowDown } from 'lucide-react'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import ReelCard from '../components/ReelCard'
 import VideoCard from '../components/VideoCard'
 import ReelPlayer from '../components/ReelPlayer'
+import VideoPlans from '../components/VideoPlans'
 import { REELS, REEL_BRANDS } from '../data/reels'
 import { YOUTUBE_VIDEOS } from '../data/youtubeVideos'
 import { SITE_TITLE } from '../lib/siteTitle'
@@ -17,12 +18,25 @@ const inBrand = (list, brand) => (brand === ALL ? list : list.filter((v) => v.br
 export default function SocialExamplesPage() {
   const [brand, setBrand] = useState(ALL)
   const [openSlug, setOpenSlug] = useState(null)
+  const orderRef = useRef(null)
+  const orderAfterClose = useRef(false)
 
   useEffect(() => {
     document.title = 'Social Media Video Examples — Haze Tech Solutions'
     // Several pages set no title of their own and would keep this one.
     return () => { document.title = SITE_TITLE }
   }, [])
+
+  const goToOrder = () => {
+    orderRef.current.scrollIntoView()
+    orderRef.current.focus({ preventScroll: true })
+  }
+  // The player holds the focus and the page scroll until it is gone, so wait for that.
+  useEffect(() => {
+    if (openSlug || !orderAfterClose.current) return
+    orderAfterClose.current = false
+    goToOrder()
+  }, [openSlug])
 
   const videos = inBrand(YOUTUBE_VIDEOS, brand)
   const reels = inBrand(REELS, brand)
@@ -48,6 +62,9 @@ export default function SocialExamplesPage() {
             {YOUTUBE_VIDEOS.length} YouTube videos and {REELS.length} short vertical videos, all made for the
             brands we run ourselves. Pick one to play it with sound.
           </p>
+          <button type="button" onClick={() => { trackCta('videos-order-top', 'social-examples'); goToOrder() }} className="btn-primary mt-7">
+            Order videos <ArrowDown size={16} aria-hidden="true" />
+          </button>
         </header>
 
         <div role="group" aria-label="Show videos by brand" className="flex flex-wrap gap-2 mt-9 mb-12">
@@ -88,25 +105,26 @@ export default function SocialExamplesPage() {
           </ul>
         </section>
 
-        <section className="mt-20 pt-12 border-t border-white/10 flex flex-col md:flex-row md:items-center gap-6 justify-between">
-          <div className="max-w-xl">
-            <h2 className="font-display font-bold text-2xl m-0">Want videos like these for your business?</h2>
-            <p className="text-muted mt-3 mb-0 leading-relaxed">Start with a free look at your social media accounts.</p>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <Link to="/free-social-audit" onClick={() => trackCta('reels-free-social-audit', 'social-examples')} className="btn-primary">
-              Get a free social audit <ArrowRight size={16} aria-hidden="true" />
-            </Link>
-            <Link to="/services/social-media" onClick={() => trackCta('reels-see-service', 'social-examples')} className="btn-secondary">
-              See the service
-            </Link>
-          </div>
+        <section aria-labelledby="order" className="mt-20 pt-12 border-t border-white/10">
+          <h2 id="order" ref={orderRef} tabIndex={-1} className="font-display font-bold text-2xl m-0 scroll-mt-28 outline-none">Order videos for your business</h2>
+          <p className="text-muted mt-2 mb-8 leading-relaxed max-w-2xl">
+            Every plan includes short videos and graphics made for your brand each month. Pick one, create your account and pay securely with Stripe.
+          </p>
+          <VideoPlans />
+          <p className="text-muted mt-8 mb-0 leading-relaxed">
+            Need full-length YouTube videos, or something else?{' '}
+            <a href="/#contact" onClick={() => trackCta('videos-contact', 'social-examples')} className="text-primary font-semibold">Tell us what you need</a>.
+            {' '}Not sure yet?{' '}
+            <Link to="/free-social-audit" onClick={() => trackCta('reels-free-social-audit', 'social-examples')} className="text-primary font-semibold">Get a free social audit</Link>{' '}
+            or{' '}
+            <Link to="/services/social-media" onClick={() => trackCta('reels-see-service', 'social-examples')} className="text-primary font-semibold">read about the service</Link>.
+          </p>
         </section>
       </main>
       <Footer />
 
       {index >= 0 && (
-        <ReelPlayer reel={group[index]} position={index + 1} total={group.length} onStep={step} onClose={() => setOpenSlug(null)} />
+        <ReelPlayer reel={group[index]} position={index + 1} total={group.length} onStep={step} onOrder={() => { orderAfterClose.current = true }} onClose={() => setOpenSlug(null)} />
       )}
     </div>
   )
