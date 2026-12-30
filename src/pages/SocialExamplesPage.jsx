@@ -4,12 +4,15 @@ import { ArrowRight } from 'lucide-react'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import ReelCard from '../components/ReelCard'
+import VideoCard from '../components/VideoCard'
 import ReelPlayer from '../components/ReelPlayer'
 import { REELS, REEL_BRANDS } from '../data/reels'
+import { YOUTUBE_VIDEOS } from '../data/youtubeVideos'
 import { SITE_TITLE } from '../lib/siteTitle'
 import { trackCta, trackEvent } from '../lib/telemetry'
 
 const ALL = 'All'
+const inBrand = (list, brand) => (brand === ALL ? list : list.filter((v) => v.brand === brand))
 
 export default function SocialExamplesPage() {
   const [brand, setBrand] = useState(ALL)
@@ -21,14 +24,17 @@ export default function SocialExamplesPage() {
     return () => { document.title = SITE_TITLE }
   }, [])
 
-  const shown = brand === ALL ? REELS : REELS.filter((r) => r.brand === brand)
-  const index = shown.findIndex((r) => r.slug === openSlug)
+  const videos = inBrand(YOUTUBE_VIDEOS, brand)
+  const reels = inBrand(REELS, brand)
+  // Previous and next stay within the group the visitor opened.
+  const group = videos.some((v) => v.slug === openSlug) ? videos : reels
+  const index = group.findIndex((v) => v.slug === openSlug)
 
-  const open = (reel) => {
-    setOpenSlug(reel.slug)
-    trackEvent('reel_opened', { reel: reel.slug, brand: reel.brand })
+  const open = (item) => {
+    setOpenSlug(item.slug)
+    trackEvent('reel_opened', { reel: item.slug, brand: item.brand })
   }
-  const step = (by) => open(shown[(index + by + shown.length) % shown.length])
+  const step = (by) => open(group[(index + by + group.length) % group.length])
 
   return (
     <div className="min-h-screen bg-background text-text-main font-body">
@@ -39,12 +45,12 @@ export default function SocialExamplesPage() {
             Social videos you can watch right here
           </h1>
           <p className="text-muted text-lg leading-relaxed mt-5 mb-0">
-            {REELS.length} short vertical videos made for the brands we run ourselves. Each one is
-            the size and length of an Instagram Reel, TikTok or YouTube Short. Pick one to play it with sound.
+            {YOUTUBE_VIDEOS.length} YouTube videos and {REELS.length} short vertical videos, all made for the
+            brands we run ourselves. Pick one to play it with sound.
           </p>
         </header>
 
-        <div role="group" aria-label="Show videos by brand" className="flex flex-wrap gap-2 mt-9 mb-8">
+        <div role="group" aria-label="Show videos by brand" className="flex flex-wrap gap-2 mt-9 mb-12">
           {[ALL, ...REEL_BRANDS].map((b) => (
             <button
               key={b}
@@ -60,11 +66,27 @@ export default function SocialExamplesPage() {
           ))}
         </div>
 
-        <ul className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-8 sm:gap-x-6 sm:gap-y-10 list-none p-0 m-0">
-          {shown.map((reel) => (
-            <li key={reel.slug}><ReelCard reel={reel} onOpen={open} /></li>
-          ))}
-        </ul>
+        {videos.length > 0 && (
+          <section aria-labelledby="youtube-videos" className="mb-16">
+            <h2 id="youtube-videos" className="font-display font-bold text-2xl m-0">YouTube videos</h2>
+            <p className="text-muted mt-2 mb-7 leading-relaxed">Full-length videos from our brands&rsquo; own channels.</p>
+            <ul className="grid grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-7 sm:gap-x-6 sm:gap-y-9 list-none p-0 m-0">
+              {videos.map((video) => (
+                <li key={video.slug}><VideoCard video={video} onOpen={open} /></li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <section aria-labelledby="short-videos">
+          <h2 id="short-videos" className="font-display font-bold text-2xl m-0">Short vertical videos</h2>
+          <p className="text-muted mt-2 mb-7 leading-relaxed">The size and length of an Instagram Reel, TikTok or YouTube Short.</p>
+          <ul className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-8 sm:gap-x-6 sm:gap-y-10 list-none p-0 m-0">
+            {reels.map((reel) => (
+              <li key={reel.slug}><ReelCard reel={reel} onOpen={open} /></li>
+            ))}
+          </ul>
+        </section>
 
         <section className="mt-20 pt-12 border-t border-white/10 flex flex-col md:flex-row md:items-center gap-6 justify-between">
           <div className="max-w-xl">
@@ -84,7 +106,7 @@ export default function SocialExamplesPage() {
       <Footer />
 
       {index >= 0 && (
-        <ReelPlayer reel={shown[index]} position={index + 1} total={shown.length} onStep={step} onClose={() => setOpenSlug(null)} />
+        <ReelPlayer reel={group[index]} position={index + 1} total={group.length} onStep={step} onClose={() => setOpenSlug(null)} />
       )}
     </div>
   )

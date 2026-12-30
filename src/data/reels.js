@@ -59,6 +59,15 @@ export const REELS = [
     words: 'Hi everyone, welcome back to the channel. Gone. I lost the job because of one email. Still here. Same person. Same story. Another first line. Haze Clips scores the opening of every clip, so you can start with the strong ones. hazeclips.com.',
   },
   {
+    slug: 'haze-clips-paper-collage',
+    brand: 'Haze Clips',
+    look: 'Paper collage',
+    title: 'One Wrong Word Can Change the Whole Clip',
+    text: 'Cut-out paper figures show what happens when a bakery caption says beard instead of bread.',
+    seconds: 23,
+    words: 'One wrong word can change the whole clip. Captions typically hit ninety-five percent or better on clear English audio, but a single miss can still flip the meaning. So catch it before it ships. Open the transcript editor, fix or restyle that word, and regenerate the clip in seconds. Clean captions, same cut, and you move on.',
+  },
+  {
     slug: 'haze-tech-solutions-front-page',
     brand: 'Haze Tech Solutions',
     look: 'Front page',
@@ -111,6 +120,15 @@ export const REELS = [
     text: 'A shop goes up in a single camera move. General education, not financial advice.',
     seconds: 21,
     words: 'A building goes up in phases. So does our business credit program. Phase one: foundation. Phase two: tradelines. Phase three: revolving credit. Phase four: scale. Haze Funding goes through them with you, one at a time. This is general education. hazefunding.com.',
+  },
+  {
+    slug: 'haze-clips-podcast',
+    brand: 'Haze Clips',
+    look: '1970s retro motion',
+    title: 'No Camera? Your Podcast Can Still Become Clips.',
+    text: 'Bold stripes and drawn characters turn a sound-only podcast into something to watch.',
+    seconds: 25,
+    words: 'A podcast does not need a camera to become a clip. Audio-only files still get transcribed, and Haze Clips builds visual layouts from that transcript. So if your source is a podcast file or a voice recording, you skip the manual typing and keep moving. Upload the audio, and the clips come out with captions, ready to post. Try the audio-first flow.',
   },
   {
     slug: 'myhazepro-hands',

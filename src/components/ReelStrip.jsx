@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
 import { REELS, reelStill } from '../data/reels'
+import { YOUTUBE_VIDEOS } from '../data/youtubeVideos'
 import { trackCta } from '../lib/telemetry'
 
 const TEASERS = REELS.slice(0, 4)
@@ -13,7 +14,7 @@ export default function ReelStrip() {
       <div className="lg:w-80 shrink-0">
         <h3 className="font-display font-bold text-2xl text-text-main m-0 leading-snug">Social videos you can watch</h3>
         <p className="text-muted mt-3 mb-6 leading-relaxed">
-          {REELS.length} short vertical videos made for the brands we run ourselves.
+          {YOUTUBE_VIDEOS.length} YouTube videos and {REELS.length} short vertical videos, made for the brands we run ourselves.
         </p>
         <Link to="/social-media-examples" onClick={() => trackCta('portfolio-watch-reels', 'portfolio')} className="btn-secondary inline-flex items-center gap-2 no-underline">
           Watch the videos <ArrowRight size={16} aria-hidden="true" />

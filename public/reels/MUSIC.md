@@ -23,6 +23,8 @@ Tracks come from `https://assets.mixkit.co/music/<id>/<id>.mp3`.
 | haze-funding-built-in-one-move | Your Breath | Eugenio Mininni | 634 |
 | haze-clips-big-type | Pop 09 | Grigoriy Nuzhny | 702 |
 | haze-clips-camcorder | Close Up | not named in the file | 1167 |
+| haze-clips-paper-collage | Golden Freezer | Diego Nava | 505 |
+| haze-clips-podcast | Close Up | not named in the file | 1167 |
 | haze-clips-neon-money-board | Welcome to The Games | Ahjay Stelino | 54 |
 | myhazepro-shadow-theatre | Secret Garden | Eugenio Mininni | 595 |
 | myhazepro-hands | Golden Freezer | Diego Nava | 505 |
