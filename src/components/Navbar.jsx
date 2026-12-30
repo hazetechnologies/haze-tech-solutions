@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { Menu, X } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import logoIcon from '../assets/logo/haze-logo-icon.png'
 import { trackCta } from '../lib/telemetry'
+import { goToSection } from '../lib/goToSection'
 import CartIcon from './CartIcon'
 
 const navLinks = [
@@ -21,6 +22,7 @@ export default function Navbar() {
   const [scrolled, setScrolled] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const navigate = useNavigate()
+  const calm = useReducedMotion()
 
   // Detect scroll to add stronger glass effect
   useEffect(() => {
@@ -40,8 +42,7 @@ export default function Navbar() {
 
   const handleNavClick = (href) => {
     setMenuOpen(false)
-    const el = document.querySelector(href)
-    if (el) el.scrollIntoView({ behavior: 'smooth' })
+    goToSection(href, navigate)
   }
 
   return (
@@ -57,7 +58,7 @@ export default function Navbar() {
           ? '1px solid rgba(0, 207, 255, 0.1)'
           : '1px solid transparent',
       }}
-      initial={{ y: -80 }}
+      initial={calm ? false : { y: -80 }}
       animate={{ y: 0 }}
       transition={{ duration: 0.6, ease: 'easeOut' }}
     >
@@ -152,7 +153,7 @@ export default function Navbar() {
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.25, ease: 'easeInOut' }}
+            transition={{ duration: calm ? 0 : 0.25, ease: 'easeInOut' }}
             style={{
               background: 'rgba(4, 13, 26, 0.98)',
               borderTop: '1px solid rgba(0, 207, 255, 0.1)',
@@ -165,11 +166,11 @@ export default function Navbar() {
                   key={link.label}
                   initial={{ opacity: 0, x: -16 }}
                   animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: i * 0.06 }}
+                  transition={calm ? { duration: 0 } : { delay: i * 0.06 }}
                 >
                   <a
-                    href={link.isRoute ? link.href : undefined}
-                    onClick={(e) => { if (link.isRoute) e.preventDefault(); trackCta(`navbar-${link.label.toLowerCase()}`, 'navbar-mobile'); link.isRoute ? navigate(link.href) : handleNavClick(link.href); setMenuOpen(false) }}
+                    href={link.isRoute ? link.href : `/${link.href}`}
+                    onClick={(e) => { e.preventDefault(); trackCta(`navbar-${link.label.toLowerCase()}`, 'navbar-mobile'); link.isRoute ? navigate(link.href) : handleNavClick(link.href); setMenuOpen(false) }}
                     className="block w-full text-left py-3 px-2 text-text-main font-medium border-b border-white/5 last:border-0 bg-transparent cursor-pointer hover:text-primary transition-colors no-underline"
                     style={{ fontFamily: '"Plus Jakarta Sans", sans-serif', border: 'none', borderBottom: '1px solid rgba(255,255,255,0.05)' }}
                   >
@@ -180,7 +181,7 @@ export default function Navbar() {
               <motion.li
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                transition={{ delay: 0.35 }}
+                transition={calm ? { duration: 0 } : { delay: 0.35 }}
                 className="pt-3"
                 style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}
               >

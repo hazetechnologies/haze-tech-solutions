@@ -2,6 +2,7 @@ import { motion } from 'framer-motion'
 import { Link } from 'react-router-dom'
 import { Bot, TrendingUp, Globe, Check, ArrowRight } from 'lucide-react'
 import { trackCta } from '../lib/telemetry'
+import { goToSection } from '../lib/goToSection'
 
 const services = [
   {
@@ -209,8 +210,7 @@ export default function Services() {
             <motion.button
               onClick={() => {
                 trackCta('services-book-consultation', 'services')
-                const el = document.querySelector('#contact')
-                if (el) el.scrollIntoView({ behavior: 'smooth' })
+                goToSection('#contact')
               }}
               className="text-sm"
               style={{

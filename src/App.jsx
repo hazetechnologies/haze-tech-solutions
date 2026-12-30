@@ -36,6 +36,7 @@ import BlogPost        from './pages/BlogPost'
 import PricingPage     from './pages/PricingPage'
 import CartPage        from './pages/CartPage'
 import ServicePage     from './pages/ServicePage'
+import SocialExamplesPage from './pages/SocialExamplesPage'
 import PrivacyPage     from './pages/legal/PrivacyPage'
 import SmsTermsPage    from './pages/legal/SmsTermsPage'
 import SmsSignupPage   from './pages/legal/SmsSignupPage'
@@ -52,11 +53,13 @@ import PortalBrandKit       from './pages/portal/PortalBrandKit'
 import PortalServices       from './pages/portal/PortalServices'
 import PortalSocial          from './pages/portal/PortalSocial'
 
+import { MotionConfig } from 'framer-motion'
 import * as Sentry from '@sentry/react'
 import SentryFallback from './components/SentryFallback'
 import useTelemetryIdentity from './hooks/useTelemetryIdentity'
 import useGaPageviews from './hooks/useGaPageviews'
 import useAffiliateRef from './hooks/useAffiliateRef'
+import useScrollReset from './hooks/useScrollReset'
 import AffiliateReferralLanding from './pages/affiliate/AffiliateReferralLanding'
 
 function TelemetryIdentityMount() {
@@ -76,14 +79,22 @@ function AffiliateRefMount() {
   return null
 }
 
+// Inside <BrowserRouter> — a link to another page opens it at the top.
+function ScrollResetMount() {
+  useScrollReset()
+  return null
+}
+
 export default function App() {
   return (
     <Sentry.ErrorBoundary fallback={({ resetError }) => <SentryFallback resetError={resetError} />}>
+      <MotionConfig reducedMotion="user">
       <AuthProvider>
         <TelemetryIdentityMount />
         <BrowserRouter>
           <GaPageviewMount />
           <AffiliateRefMount />
+          <ScrollResetMount />
           <Routes>
           {/* Public */}
           <Route path="/"       element={<MainSite />} />
@@ -97,6 +108,7 @@ export default function App() {
           <Route path="/blog/:slug" element={<BlogPost />} />
           <Route path="/pricing" element={<PricingPage />} />
           <Route path="/services/:slug" element={<ServicePage />} />
+          <Route path="/social-media-examples" element={<SocialExamplesPage />} />
           <Route path="/cart"    element={<CartPage />} />
           <Route path="/privacy"    element={<PrivacyPage />} />
           <Route path="/sms-terms"  element={<SmsTermsPage />} />
@@ -156,6 +168,7 @@ export default function App() {
           </Routes>
         </BrowserRouter>
       </AuthProvider>
+      </MotionConfig>
     </Sentry.ErrorBoundary>
   )
 }
