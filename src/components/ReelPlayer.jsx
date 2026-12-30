@@ -1,0 +1,86 @@
+import { useEffect, useRef, useState } from 'react'
+import { X, ChevronLeft, ChevronRight } from 'lucide-react'
+import { reelVideo, reelStill } from '../data/reels'
+
+const roundBtn = 'w-11 h-11 rounded-full flex items-center justify-center shrink-0 cursor-pointer text-text-main border border-white/20 bg-white/5 hover:bg-white/15 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary'
+
+// The parent gives this a key per reel, so each reel starts with a clean state.
+function ReelVideo({ reel }) {
+  const [failed, setFailed] = useState(false)
+
+  if (failed) {
+    return (
+      <div role="alert" className="reel-dialog-video flex flex-col items-center justify-center gap-4 p-6 text-center">
+        <p className="text-text-main m-0">This video did not load. Check your connection and try again.</p>
+        <button type="button" className="btn-secondary" onClick={() => setFailed(false)}>Try again</button>
+      </div>
+    )
+  }
+  return (
+    <video
+      src={reelVideo(reel)}
+      poster={reelStill(reel)}
+      controls
+      autoPlay
+      playsInline
+      onError={() => setFailed(true)}
+      aria-label={`${reel.title}, ${reel.brand}`}
+      className="reel-dialog-video"
+    />
+  )
+}
+
+// Full-size player. A native <dialog> gives us the focus trap, Escape and the
+// return of focus to the card that opened it.
+export default function ReelPlayer({ reel, position, total, onStep, onClose }) {
+  const dialogRef = useRef(null)
+
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (!dialog.open) dialog.showModal()
+    const before = document.documentElement.style.overflow
+    document.documentElement.style.overflow = 'hidden'
+    return () => {
+      document.documentElement.style.overflow = before
+      if (dialog.open) dialog.close()
+    }
+  }, [])
+
+  const close = () => dialogRef.current.close()
+
+  return (
+    <dialog
+      ref={dialogRef}
+      // StrictMode closes and reopens the dialog on mount; ignore that late event.
+      onClose={() => { if (!dialogRef.current?.open) onClose() }}
+      onClick={(e) => { if (e.target === dialogRef.current) close() }}
+      aria-labelledby="reel-title"
+      className="reel-dialog"
+    >
+      <div className="reel-dialog-layout">
+        <div className="reel-dialog-bar flex items-center gap-2">
+          <button type="button" className={roundBtn} onClick={() => onStep(-1)} aria-label="Previous video"><ChevronLeft size={20} aria-hidden="true" /></button>
+          <button type="button" className={roundBtn} onClick={() => onStep(1)} aria-label="Next video"><ChevronRight size={20} aria-hidden="true" /></button>
+          <span className="text-muted text-sm" aria-live="polite">{position} of {total}</span>
+          <button type="button" className={`${roundBtn} ml-auto`} onClick={close} aria-label="Close video"><X size={20} aria-hidden="true" /></button>
+        </div>
+        <ReelVideo key={reel.slug} reel={reel} />
+        <div className="reel-dialog-text min-w-0">
+          <p className="text-primary text-sm font-semibold m-0">{reel.brand}</p>
+          <h2 id="reel-title" className="text-text-main text-xl font-semibold leading-snug mt-1 mb-3">{reel.title}</h2>
+          <p className="text-muted text-sm leading-relaxed m-0">
+            <span className="text-text-main">{reel.look}.</span> {reel.text}
+          </p>
+          {reel.words ? (
+            <details key={reel.slug} className="mt-4 text-sm">
+              <summary className="cursor-pointer text-text-main py-2">Read what the voice says</summary>
+              <p className="text-muted leading-relaxed mt-1 mb-0">{reel.words}</p>
+            </details>
+          ) : (
+            <p className="text-muted text-sm mt-4 mb-0">Music only, no voice.</p>
+          )}
+        </div>
+      </div>
+    </dialog>
+  )
+}

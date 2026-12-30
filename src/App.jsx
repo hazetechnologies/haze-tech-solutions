@@ -36,6 +36,7 @@ import BlogPost        from './pages/BlogPost'
 import PricingPage     from './pages/PricingPage'
 import CartPage        from './pages/CartPage'
 import ServicePage     from './pages/ServicePage'
+import SocialExamplesPage from './pages/SocialExamplesPage'
 import PrivacyPage     from './pages/legal/PrivacyPage'
 import SmsTermsPage    from './pages/legal/SmsTermsPage'
 import SmsSignupPage   from './pages/legal/SmsSignupPage'
@@ -97,6 +98,7 @@ export default function App() {
           <Route path="/blog/:slug" element={<BlogPost />} />
           <Route path="/pricing" element={<PricingPage />} />
           <Route path="/services/:slug" element={<ServicePage />} />
+          <Route path="/social-media-examples" element={<SocialExamplesPage />} />
           <Route path="/cart"    element={<CartPage />} />
           <Route path="/privacy"    element={<PrivacyPage />} />
           <Route path="/sms-terms"  element={<SmsTermsPage />} />

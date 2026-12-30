@@ -13,6 +13,7 @@ import { siteUrl } from './_lib/stripe.js'
 const STATIC_ROUTES = [
   { path: '/', priority: '1.0', changefreq: 'weekly' },
   { path: '/pricing', priority: '0.9', changefreq: 'monthly' },
+  { path: '/social-media-examples', priority: '0.7', changefreq: 'monthly' },
   { path: '/blog', priority: '0.8', changefreq: 'weekly' },
   { path: '/affiliate', priority: '0.6', changefreq: 'monthly' },
   { path: '/audit', priority: '0.6', changefreq: 'monthly' },

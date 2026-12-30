@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
+import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { goToSection } from '../lib/goToSection'
 import logoIcon from '../assets/logo/haze-logo-icon.png'
 
 // Simple inline social icons to avoid extra deps
@@ -47,12 +49,9 @@ const socialLinks = [
   { label: 'X / Twitter', href: 'https://x.com', Icon: XIcon },
 ]
 
-const handleScroll = (href) => {
-  const el = document.querySelector(href)
-  if (el) el.scrollIntoView({ behavior: 'smooth' })
-}
-
 export default function Footer() {
+  const navigate = useNavigate()
+  const handleScroll = (href) => goToSection(href, navigate)
   const [nlEmail, setNlEmail] = useState('')
   const [nlStatus, setNlStatus] = useState('idle') // idle | loading | success | error
 

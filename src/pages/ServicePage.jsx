@@ -142,10 +142,11 @@ export default function ServicePage() {
         <div style={{ borderRadius: 16, padding: '34px 28px', background: 'linear-gradient(135deg, rgba(0,212,255,0.06), rgba(255,107,0,0.05))', border: '1px solid rgba(255,255,255,0.08)' }}>
           <h3 style={{ fontFamily: "'Orbitron', sans-serif", fontSize: 22, fontWeight: 800, margin: 0, color: '#F1F5F9' }}>Real products. Real customers.</h3>
           <p style={{ color: '#94A3B8', fontSize: 15, margin: '12px auto 20px', maxWidth: 560, lineHeight: 1.55 }}>
-            Everything you just saw, we designed, built, and run ourselves. See the live sites and case studies.
+            Everything you just saw, we designed, built, and run ourselves.{' '}
+            {slug === 'social-media' ? 'Watch the short videos we made for our own brands.' : 'See the live sites and case studies.'}
           </p>
-          <a href="/#portfolio" onClick={() => trackCta('service-see-work', 'service-page')} style={{ ...s.secondaryBtn, borderColor: `${a}55`, color: a }}>
-            See our work <ArrowUpRight size={15} aria-hidden="true" />
+          <a href={slug === 'social-media' ? '/social-media-examples' : '/#portfolio'} onClick={() => trackCta('service-see-work', 'service-page')} style={{ ...s.secondaryBtn, borderColor: `${a}55`, color: a }}>
+            {slug === 'social-media' ? 'Watch the videos' : 'See our work'} <ArrowUpRight size={15} aria-hidden="true" />
           </a>
         </div>
       </section>

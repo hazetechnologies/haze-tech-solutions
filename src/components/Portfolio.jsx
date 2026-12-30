@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { TrendingUp, Users, BarChart3, ArrowUpRight, Play } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import ReelStrip from './ReelStrip'
 
 const SERVICE_META = {
   'AI Automation': { color: '#00CFFF', icon: TrendingUp },
@@ -52,15 +53,16 @@ export default function Portfolio() {
     return () => { cancelled = true }
   }, [])
 
-  // Hide section entirely if there are no published items — better than an empty grid.
-  if (!loading && items.length === 0) return null
+  // No published items (or a failed load): hide the case studies, keep the videos
+  // and the #portfolio anchor the menu points to.
+  const showCases = loading || items.length > 0
 
   return (
     <section
       id="portfolio"
       className="relative py-28 px-6 overflow-hidden"
       style={{ background: '#071526' }}
-      aria-label="Portfolio and case studies"
+      aria-label="Portfolio"
     >
       <div
         className="absolute top-0 left-0 right-0 h-px"
@@ -75,7 +77,7 @@ export default function Portfolio() {
       />
 
       <div className="max-w-6xl mx-auto">
-        <motion.div
+        {showCases && <><motion.div
           className="text-center mb-16"
           initial={{ opacity: 0, y: 30 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -233,7 +235,11 @@ export default function Portfolio() {
               )
             })}
           </motion.div>
-        )}
+        )}</>}
+
+        <div className={showCases ? 'mt-20 pt-16 border-t border-white/10' : ''}>
+          <ReelStrip />
+        </div>
 
         {/* Bottom CTA */}
         <motion.div
