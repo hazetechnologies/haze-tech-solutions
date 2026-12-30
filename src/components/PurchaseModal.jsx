@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { X, AlertCircle, ArrowRight, Lock } from 'lucide-react'
 import { supabase } from '../lib/supabase'
@@ -20,6 +20,16 @@ export default function PurchaseModal({ product, plan, onClose }) {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState(null)
   const [collision, setCollision] = useState(false)
+
+  // A native modal dialog keeps the keyboard inside. Closing it before it is
+  // removed (hence the layout effect) returns the focus to the button that opened it.
+  const dialogRef = useRef(null)
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current
+    if (!dialog) return
+    if (!dialog.open) dialog.showModal()
+    return () => dialog.close()
+  }, [])
 
   if (!product || !plan) return null
 
@@ -92,13 +102,19 @@ export default function PurchaseModal({ product, plan, onClose }) {
   }
 
   return (
-    <div onClick={submitting ? undefined : onClose} style={styles.overlay}>
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="purchase-title"
+      onCancel={(e) => { e.preventDefault(); if (!submitting) onClose() }}
+      onClick={submitting ? undefined : onClose}
+      style={styles.overlay}
+    >
       <div onClick={e => e.stopPropagation()} style={styles.modal}>
         <button onClick={onClose} disabled={submitting} aria-label="Close" style={styles.closeBtn}><X size={18} /></button>
 
         <div style={{ marginBottom: 18 }}>
           <div style={styles.eyebrow}>You're buying</div>
-          <h3 style={styles.title}>{product.name}</h3>
+          <h3 id="purchase-title" style={styles.title}>{product.name}</h3>
           <div style={styles.priceLine}>
             <span style={styles.price}>${displayPrice.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}</span>
             <span style={styles.cycle}>{cycleLabel}</span>
@@ -125,14 +141,14 @@ export default function PurchaseModal({ product, plan, onClose }) {
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 12 }}>
+          <form onSubmit={handleSubmit} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
             {error && (
               <div style={styles.errorBanner}><AlertCircle size={14} /><span>{error}</span></div>
             )}
-            <Field label="Full name *" value={form.name} onChange={v => set('name', v)} placeholder="Jane Doe" autoComplete="name" />
+            <Field label="Full name *" value={form.name} onChange={v => set('name', v)} placeholder="Your full name" autoComplete="name" />
             <Field label="Email *" type="email" value={form.email} onChange={v => set('email', v)} placeholder="you@company.com" autoComplete="email" />
             <Field label="Password *" type="password" value={form.password} onChange={v => set('password', v)} placeholder="At least 8 characters" autoComplete="new-password" />
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
               <Field label="Company" value={form.company} onChange={v => set('company', v)} placeholder="Optional" autoComplete="organization" />
               <Field label="Phone" type="tel" value={form.phone} onChange={v => set('phone', v)} placeholder="Optional" autoComplete="tel" />
             </div>
@@ -147,7 +163,7 @@ export default function PurchaseModal({ product, plan, onClose }) {
           </form>
         )}
       </div>
-    </div>
+    </dialog>
   )
 }
 
@@ -169,12 +185,13 @@ function Field({ label, value, onChange, placeholder, type = 'text', autoComplet
 
 const styles = {
   overlay: {
-    position: 'fixed', inset: 0, zIndex: 1000,
+    position: 'fixed', inset: 0, zIndex: 1000, boxSizing: 'border-box',
+    width: '100%', height: '100%', maxWidth: 'none', maxHeight: 'none', margin: 0, border: 0,
     background: 'rgba(2,8,23,0.78)', backdropFilter: 'blur(6px)',
-    display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24,
+    display: 'flex', padding: 24, overflowY: 'auto',
   },
   modal: {
-    position: 'relative',
+    position: 'relative', margin: 'auto',
     background: '#0F172A', border: '1px solid rgba(0,207,255,0.18)',
     borderRadius: 16, padding: 28, width: '100%', maxWidth: 460,
     fontFamily: "'Plus Jakarta Sans', sans-serif",
@@ -197,7 +214,7 @@ const styles = {
   label: { fontSize: 11, fontWeight: 600, color: '#94A3B8', letterSpacing: '0.04em', textTransform: 'uppercase' },
   input: {
     background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(0,212,255,0.15)',
-    borderRadius: 9, padding: '10px 12px', color: '#F1F5F9',
+    borderRadius: 9, padding: '10px 12px', color: '#F1F5F9', width: '100%', boxSizing: 'border-box',
     fontSize: 13.5, outline: 'none', fontFamily: 'inherit',
   },
   disclaimer: {
