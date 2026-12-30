@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { X, AlertCircle, ArrowRight, Lock } from 'lucide-react'
 import { supabase } from '../lib/supabase'
@@ -20,6 +20,16 @@ export default function PurchaseModal({ product, plan, onClose }) {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState(null)
   const [collision, setCollision] = useState(false)
+
+  // A native modal dialog keeps the keyboard inside. Closing it before it is
+  // removed (hence the layout effect) returns the focus to the button that opened it.
+  const dialogRef = useRef(null)
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current
+    if (!dialog) return
+    if (!dialog.open) dialog.showModal()
+    return () => dialog.close()
+  }, [])
 
   if (!product || !plan) return null
 
@@ -92,13 +102,19 @@ export default function PurchaseModal({ product, plan, onClose }) {
   }
 
   return (
-    <div onClick={submitting ? undefined : onClose} style={styles.overlay}>
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="purchase-title"
+      onCancel={(e) => { e.preventDefault(); if (!submitting) onClose() }}
+      onClick={submitting ? undefined : onClose}
+      style={styles.overlay}
+    >
       <div onClick={e => e.stopPropagation()} style={styles.modal}>
         <button onClick={onClose} disabled={submitting} aria-label="Close" style={styles.closeBtn}><X size={18} /></button>
 
         <div style={{ marginBottom: 18 }}>
           <div style={styles.eyebrow}>You're buying</div>
-          <h3 style={styles.title}>{product.name}</h3>
+          <h3 id="purchase-title" style={styles.title}>{product.name}</h3>
           <div style={styles.priceLine}>
             <span style={styles.price}>${displayPrice.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}</span>
             <span style={styles.cycle}>{cycleLabel}</span>
@@ -147,7 +163,7 @@ export default function PurchaseModal({ product, plan, onClose }) {
           </form>
         )}
       </div>
-    </div>
+    </dialog>
   )
 }
 
@@ -169,7 +185,8 @@ function Field({ label, value, onChange, placeholder, type = 'text', autoComplet
 
 const styles = {
   overlay: {
-    position: 'fixed', inset: 0, zIndex: 1000,
+    position: 'fixed', inset: 0, zIndex: 1000, boxSizing: 'border-box',
+    width: '100%', height: '100%', maxWidth: 'none', maxHeight: 'none', margin: 0, border: 0,
     background: 'rgba(2,8,23,0.78)', backdropFilter: 'blur(6px)',
     display: 'flex', padding: 24, overflowY: 'auto',
   },
