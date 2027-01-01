@@ -153,7 +153,7 @@ export default function CartPage() {
         ) : empty ? (
           <EmptyState onBrowse={() => navigate('/pricing')} />
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 320px', gap: 24, alignItems: 'start' }}>
+          <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-[minmax(0,1fr)_320px]">
             {/* Items list */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {invalidRows.length > 0 && (
@@ -326,7 +326,7 @@ function EmptyState({ onBrowse }) {
 
 function SkeletonCart() {
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr 320px', gap: 24 }}>
+    <div className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_320px]">
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {[0, 1, 2].map(i => (
           <div key={i} style={{ ...styles.lineCard, animation: 'pulse 1.5s ease-in-out infinite' }}>
