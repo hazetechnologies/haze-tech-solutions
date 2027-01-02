@@ -31,3 +31,14 @@ Tracks come from `https://assets.mixkit.co/music/<id>/<id>.mp3`.
 | hazeseo-newsreel | Welcome to The Games | Ahjay Stelino | 54 |
 | hazeseo-below-the-surface | Secret Garden | Eugenio Mininni | 595 |
 | haze-fax-pop-up-book | Golden Freezer | Diego Nava | 505 |
+| haze-fit-push-up-mistakes | our own, made with a computer program | Haze Fit | none |
+| haze-fit-squat-mistakes | our own, made with a computer program | Haze Fit | none |
+| haze-sports-kelce | Need for speed | Arulo | 369 |
+| haze-sports-hubbard | Basketball Training | Arulo | 349 |
+| haze-sports-carolina | Trap Electro Vibes | Alejandro Magaña | 126 |
+
+The Haze Fit music uses no samples and needs no license.
+
+The Haze Sports videos here use openly licensed photos and film only, credited in
+`src/data/sportsCredits.js`. Never replace them with the versions that contain TV or
+NFL game footage: that footage is not licensed.

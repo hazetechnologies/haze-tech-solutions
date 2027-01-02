@@ -39,9 +39,10 @@ export default function SocialExamplesPage() {
   }, [openSlug])
 
   const videos = inBrand(YOUTUBE_VIDEOS, brand)
-  const reels = inBrand(REELS, brand)
+  const reels = inBrand(REELS, brand).filter((r) => !r.news)
+  const news = inBrand(REELS, brand).filter((r) => r.news)
   // Previous and next stay within the group the visitor opened.
-  const group = videos.some((v) => v.slug === openSlug) ? videos : reels
+  const group = [videos, reels, news].find((list) => list.some((v) => v.slug === openSlug)) ?? []
   const index = group.findIndex((v) => v.slug === openSlug)
 
   const open = (item) => {
@@ -95,15 +96,32 @@ export default function SocialExamplesPage() {
           </section>
         )}
 
-        <section aria-labelledby="short-videos">
-          <h2 id="short-videos" className="font-display font-bold text-2xl m-0">Short vertical videos</h2>
-          <p className="text-muted mt-2 mb-7 leading-relaxed">The size and length of an Instagram Reel, TikTok or YouTube Short.</p>
-          <ul className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-8 sm:gap-x-6 sm:gap-y-10 list-none p-0 m-0">
-            {reels.map((reel) => (
-              <li key={reel.slug}><ReelCard reel={reel} onOpen={open} /></li>
-            ))}
-          </ul>
-        </section>
+        {reels.length > 0 && (
+          <section aria-labelledby="short-videos" className="mb-16">
+            <h2 id="short-videos" className="font-display font-bold text-2xl m-0">Short vertical videos</h2>
+            <p className="text-muted mt-2 mb-7 leading-relaxed">The size and length of an Instagram Reel, TikTok or YouTube Short.</p>
+            <ul className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-8 sm:gap-x-6 sm:gap-y-10 list-none p-0 m-0">
+              {reels.map((reel) => (
+                <li key={reel.slug}><ReelCard reel={reel} onOpen={open} /></li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {news.length > 0 && (
+          <section aria-labelledby="sports-news">
+            <h2 id="sports-news" className="font-display font-bold text-2xl m-0">Sports news</h2>
+            <p className="text-muted mt-2 mb-7 leading-relaxed max-w-2xl">
+              News and commentary from Haze Sports, our own sports brand, made January 1, 2027. Not connected to or
+              endorsed by the NFL, its teams or its players.
+            </p>
+            <ul className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-8 sm:gap-x-6 sm:gap-y-10 list-none p-0 m-0">
+              {news.map((reel) => (
+                <li key={reel.slug}><ReelCard reel={reel} onOpen={open} /></li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <section aria-labelledby="order" className="mt-20 pt-12 border-t border-white/10">
           <h2 id="order" ref={orderRef} tabIndex={-1} className="font-display font-bold text-2xl m-0 scroll-mt-28 outline-none">Order videos for your business</h2>
