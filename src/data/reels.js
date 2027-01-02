@@ -1,7 +1,11 @@
+import { KELCE_CREDITS, HUBBARD_CREDITS, CAROLINA_CREDITS } from './sportsCredits'
+
 // The sample reels on /social-media-examples: the one list the page and the
 // homepage strip both read. Film = /reels/<slug>.mp4, still = /reels/<slug>.webp.
 // They were made for brands we run ourselves, so never call them client work.
 // `words` is what the voice says (null = music only), shown as a transcript.
+// `news` = shown in the sports section, without an order button. The homepage
+// strip shows the first four, so keep real people out of those.
 // Music: only tracks licensed for websites belong here. See public/reels/MUSIC.md.
 export const REELS = [
   {
@@ -39,6 +43,26 @@ export const REELS = [
     text: 'Paper puppets in front of a lamp-lit cloth.',
     seconds: 31,
     words: "1872. For many farm families, a good store is a long ride away. In Chicago, Montgomery Ward prints one single sheet: a hundred and sixty-three things to order by mail. Farmers' clubs are among his first customers. Four years later, it is a hundred and fifty-two pages. It began with one page, in front of the right people. MyHazePro finds local businesses by type and city, and builds your list. myhazepro.com.",
+  },
+  {
+    slug: 'haze-fit-push-up-mistakes',
+    brand: 'Haze Fit',
+    look: '3D push-up guide',
+    title: '3 Push-Up Mistakes, and How to Fix Them',
+    text: 'A faceless 3D figure shows each mistake in red and the fix in green.',
+    note: 'General education, not medical advice.',
+    seconds: 31,
+    words: "Making these push-up mistakes? One: letting your hips sag. Two: flaring your elbows out wide. Three: cutting your reps short. Do this instead. Brace your core. Keep one straight line, from head to heels. Elbows at a comfortable angle, and lower with control. You're training your chest, your triceps, and your front shoulders. Follow Haze Fit. Train smarter.",
+  },
+  {
+    slug: 'haze-fit-squat-mistakes',
+    brand: 'Haze Fit',
+    look: '3D squat guide',
+    title: '3 Squat Mistakes, and How to Fix Them',
+    text: 'The working muscles light up in red while the 3D figure moves.',
+    note: 'General education, not medical advice.',
+    seconds: 30,
+    words: "Are you making these squat mistakes? One: letting your knees cave in. Two: lifting your heels off the floor. Three: rounding your back. Do this instead. Feet about shoulder width, toes slightly out. Sit back and down, with your knees in line with your toes. Keep your whole foot on the floor, and your chest up. You're training your quads and your glutes. Follow Haze Fit. Live stronger.",
   },
   {
     slug: 'haze-tech-solutions-x-ray-building',
@@ -192,6 +216,39 @@ export const REELS = [
     text: 'Two funding options face off like a night game. General education, not financial advice.',
     seconds: 32,
     words: "Tonight: term loan against revolving credit line. The loan: one lump sum, paid back on a schedule. The line: a limit you can use, pay back, and use again. One big purchase? A loan may suit you. Costs that go up and down? A line may suit you. Haze Funding's prequalifier compares your answers with loan programs. A match is not an approval. Which one would you pick? This is general education. hazefunding.com.",
+  },
+  {
+    slug: 'haze-sports-kelce',
+    brand: 'Haze Sports',
+    look: 'Breaking news',
+    title: "Travis Kelce's Run of 11 Straight Pro Bowls Is Over",
+    text: 'One big number at a time. Season numbers are through 15 games.',
+    news: true,
+    credits: KELCE_CREDITS,
+    seconds: 29,
+    words: "After eleven consecutive Pro Bowl selections, Travis Kelce's incredible run is over. The Chiefs tight end missed the 2027 roster after sixty-six catches, 893 receiving yards and five touchdowns through fifteen games. Brock Bowers and Harold Fannin Junior earned the AFC tight end spots. Did the voters get it right, or did Kelce deserve another selection? Follow Haze Sports for the latest sports news.",
+  },
+  {
+    slug: 'haze-sports-hubbard',
+    brand: 'Haze Sports',
+    look: 'Numbers and comparison',
+    title: '20 Touchdowns and No Pro Bowl for Chuba Hubbard',
+    text: 'The yards add up on a moving field, then four running backs are compared. Numbers are through Week 16.',
+    news: true,
+    credits: HUBBARD_CREDITS,
+    seconds: 33,
+    words: "Imagine scoring twenty touchdowns and still missing the Pro Bowl. Carolina's Chuba Hubbard was left off the roster despite 1,478 rushing yards, 354 receiving yards and twenty total touchdowns. That is 1,832 yards from scrimmage. The NFC running backs selected were Jahmyr Gibbs, Christian McCaffrey and Bijan Robinson. Who would you have picked?",
+  },
+  {
+    slug: 'haze-sports-carolina',
+    brand: 'Haze Sports',
+    look: 'Hot take',
+    title: 'Carolina Won Its Division With Zero Pro Bowl Players',
+    text: 'Commentary with arrows on the photo and a simple picture of how the vote works.',
+    news: true,
+    credits: CAROLINA_CREDITS,
+    seconds: 26,
+    words: "A division winner with zero Pro Bowl selections? Carolina clinched the NFC South, yet not a single Panther made the roster. Chuba Hubbard, Bryce Young and Tetairoa McMillan all have cases for recognition. The voting combines fans, coaches and players equally. Were Carolina's stars overlooked?",
   },
 ]
 
